@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>قطع غيار ومعدات</title>
-<link rel="stylesheet" href="style.css?v=20261207c">
+<link rel="stylesheet" href="style.css?v=20261207d">
 </head>
 <body>
 <div class="shell">
@@ -29,7 +29,7 @@
   <section id="owner" class="panel" hidden>
     <div class="row"><h2>إدارة المخزن</h2><button id="logout" class="btn sec" type="button">خروج</button></div>
     <h3>إضافة قطعة</h3>
-    <p class="hint">اضغط "صوّر لقطة": هتفتح شاشة القياس بالكاميرا. قيس الشيء (اضغط على أوله وآخره)، واضغط "التقاط لقطة بالقياس"، كرر لحد ٤ لقطات من اتجاهات مختلفة، واضغط خروج. بعدها املأ البيانات واحفظ.</p>
+    <p class="hint">اضغط "صوّر لقطة": هتفتح شاشة القياس بالكاميرا. قيس الشيء (اضغط على أوله وآخره)، واضغط "التقاط لقطة بالقياس"، كرر لحد ٤ لقطات من اتجاهات مختلفة، واضغط خروج. بعدها املأ البيانات واحفظ. كل صورة بتتحفظ لوحدها (مش مدموجة)، وأي حد يفتحها يقدر يكبّرها بجودة كاملة.</p>
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
     <input id="pick" type="file" accept="image/*" multiple hidden>
     <div id="shots" class="shots"></div>
@@ -37,10 +37,8 @@
       <button id="shoot" class="btn" type="button">📷 صوّر لقطة</button>
       <button id="plain" class="btn sec" type="button">كاميرا عادية</button>
       <button id="gallery" class="btn sec" type="button">من المعرض</button>
-      <button id="clear" class="btn sec" type="button">مسح اللقطات</button>
-      <button id="merge" class="btn" type="button" disabled>دمج في صورة واحدة</button>
+      <button id="clear" class="btn sec" type="button">مسح الصور</button>
     </div>
-    <img id="merged" class="merged" alt="الصورة المدمجة" hidden>
     <input id="fname" class="inp" placeholder="اسم القطعة">
     <input id="fcode" class="inp" placeholder="رقم القطعة (اختياري)">
     <input id="fcat" class="inp" list="cats" placeholder="التصنيف">
@@ -61,7 +59,7 @@
     <h3>تصدير</h3>
     <div class="row"><button id="expParts" class="btn sec" type="button">تصدير القطع (Excel)</button><button id="expReqs" class="btn sec" type="button">تصدير الطلبات (Excel)</button></div>
     <h3>النسخ الاحتياطي وتسريع الموقع</h3>
-    <div class="row"><button id="backup" class="btn sec" type="button">نسخة احتياطية كاملة (JSON)</button><button id="migrate" class="btn sec" type="button">تحويل الصور للنظام السريع</button></div>
+    <div class="row"><button id="backup" class="btn sec" type="button">نسخة احتياطية كاملة (JSON)</button><button id="migrate" class="btn sec" type="button">تحويل الصور للنظام السريع</button><button id="splitAll" class="btn sec" type="button">افصل صور القطع القديمة</button></div>
     <p id="migStatus" class="hint"></p>
     <h3>الزيارات</h3>
     <p id="visitStats" class="hint"></p>
@@ -71,7 +69,20 @@
 </main>
 </div>
 
-<div id="modal" class="modal" hidden><div class="mbox"><img id="mimg" alt=""><div id="mname" class="name"></div><button id="mclose" class="btn sec" type="button">إغلاق</button></div></div>
+<div id="lb" class="lb" hidden role="dialog" aria-modal="true" aria-label="صور القطعة">
+  <div class="lbTop"><div id="lbName" class="lbName"></div><div id="lbCount" class="lbCount"></div><button id="lbClose" class="lbBtn" type="button" aria-label="إغلاق">✕</button></div>
+  <div id="lbStage" class="lbStage"><img id="lbImg" alt=""></div>
+  <button id="lbPrev" class="lbNav prev" type="button" aria-label="السابق">›</button>
+  <button id="lbNext" class="lbNav next" type="button" aria-label="التالي">‹</button>
+  <div class="lbBar">
+    <button id="lbZoomOut" class="lbBtn" type="button" aria-label="تصغير">−</button>
+    <button id="lbZoomIn" class="lbBtn" type="button" aria-label="تكبير">+</button>
+    <button id="lbReset" class="lbBtn" type="button">الحجم الأصلي</button>
+    <button id="lbSplit" class="lbBtn" type="button" hidden>افصل الصور</button>
+  </div>
+  <div id="lbThumbs" class="lbThumbs"></div>
+  <div class="lbHint">قرّب بإصبعين أو بعجلة الماوس للتكبير · اسحب بإصبعك للتحريك</div>
+</div>
 <div id="reqModal" class="modal" hidden><div class="mbox">
   <div class="name" id="rtitle"></div>
   <input id="rname" class="inp" placeholder="اسمك" maxlength="60">
@@ -105,6 +116,6 @@
 <div class="r"><button id="arUse" class="pri" type="button">✔ استخدم اللقطة</button><button id="arRetry" type="button">إعادة</button></div></div>
 <div id="arToast"></div>
 </div>
-<script type="module" src="app.js?v=20261126d"></script>
+<script type="module" src="app.js?v=20261207g"></script>
 </body>
 </html>
