@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, addDoc, getDoc, getDocs, setDoc, deleteDoc, deleteField, updateDoc, runTransaction, increment, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, addDoc, getDoc, getDocs, setDoc, deleteDoc, deleteField, updateDoc, runTransaction, increment, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -28,19 +28,84 @@ const flash = t => { const m = $("msg"); m.textContent = t; m.hidden = false; se
 onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); render(); renderLow(); },
   e => flash("تعذر تحميل القطع: " + e.message));
 
-// ---- الصور: نسخة صغيرة (thumb) للقائمة، والصورة الكاملة في مجموعة partimg بتتحمل لما تفتح القطعة بس ----
-let modalPartId = null;
-function openFull(p) {
-  modalPartId = p.id;
-  const mi = $("mimg");
-  mi.src = p.thumb || p.img || "";
-  $("mname").textContent = p.name;
-  $("modal").hidden = false;
-  if (p.img) return; // قطعة لسه ماتحولتش: الصورة الكاملة أصلا محملة
-  getDoc(doc(db, "partimg", p.id)).then(s => {
-    const full = s.exists() ? s.data().img : "";
-    if (full && modalPartId === p.id && !$("modal").hidden) mi.src = full;
-  }).catch(() => {});
+// ---- الصور: نسخة صغيرة (thumb) للقائمة، وكل صورة كاملة في مستند لوحدها بيتحمّل لما تفتح القطعة ----
+// الصورة الأولى في partimg/{id}، والباقي في partimg/{id}__2 .. __n (كل صورة تحت حد المستند 1MB)
+const imgDocId = (pid, i) => (i <= 1 ? pid : pid + "__" + i);
+async function loadPartImgs(p) {
+  const n = Math.max(1, p.nimg || 1);
+  const snaps = await Promise.all(Array.from({ length: n }, (_, k) => getDoc(doc(db, "partimg", imgDocId(p.id, k + 1))).catch(() => null)));
+  return snaps.map(s => (s && s.exists() ? s.data().img || "" : "")).filter(Boolean);
+}
+
+// ---- معرض الصور: كل صورة لوحدها، بزوم (قرّب بإصبعين على الموبايل، أو عجلة/دبل كليك على الكمبيوتر) ----
+let lbPart = null, lbImgs = [], lbIdx = 0, lbScale = 1, lbX = 0, lbY = 0;
+const ZMAX = 8;
+const lbImg = () => $("lbImg");
+const lbApply = () => { const i = lbImg(); i.style.transform = "translate3d(" + lbX + "px," + lbY + "px,0) scale(" + lbScale + ")"; i.style.cursor = lbScale > 1 ? "grab" : "zoom-in"; };
+const lbClamp = () => {
+  const r = $("lbStage").getBoundingClientRect(), i = lbImg();
+  const mx = Math.max(0, (i.clientWidth * lbScale - r.width) / 2), my = Math.max(0, (i.clientHeight * lbScale - r.height) / 2);
+  lbX = Math.min(mx, Math.max(-mx, lbX)); lbY = Math.min(my, Math.max(-my, lbY));
+};
+function lbZoomTo(s, cx, cy) {
+  s = Math.min(ZMAX, Math.max(1, s));
+  const r = $("lbStage").getBoundingClientRect(), px = cx - (r.left + r.width / 2), py = cy - (r.top + r.height / 2), k = s / lbScale;
+  lbX = px - (px - lbX) * k; lbY = py - (py - lbY) * k; lbScale = s;
+  if (s === 1) { lbX = 0; lbY = 0; }
+  lbClamp(); lbApply();
+}
+function lbShow() {
+  lbImg().src = lbImgs[lbIdx] || "";
+  lbScale = 1; lbX = 0; lbY = 0; lbApply();
+  $("lbCount").textContent = lbImgs.length > 1 ? (lbIdx + 1) + " / " + lbImgs.length : "";
+  $("lbPrev").hidden = $("lbNext").hidden = lbImgs.length < 2;
+  [...$("lbThumbs").children].forEach((b, i) => b.classList.toggle("on", i === lbIdx));
+}
+function lbThumbs() { $("lbThumbs").replaceChildren(...lbImgs.map((s, i) => el("img", { className: "lbTh" + (i === lbIdx ? " on" : ""), src: s, alt: "", onclick: () => { lbIdx = i; lbShow(); } }))); }
+function lbNav(d) { if (lbImgs.length < 2) return; lbIdx = (lbIdx + d + lbImgs.length) % lbImgs.length; lbShow(); }
+function closeGallery() { $("lb").hidden = true; document.body.classList.remove("lbnoscroll"); lbPart = null; lbImgs = []; }
+async function openGallery(p) {
+  lbPart = p; lbImgs = p.thumb ? [p.thumb] : [];
+  $("lbName").textContent = p.name;
+  $("lbThumbs").replaceChildren();
+  $("lbSplit").hidden = !(isOwner && !p.nimg);
+  $("lb").hidden = false; document.body.classList.add("lbnoscroll");
+  lbShow();
+  let list = [];
+  try { list = await loadPartImgs(p); } catch (e) { flash("تعذر تحميل الصور: " + e.message); }
+  if (lbPart !== p) return;
+  if (list.length) { lbImgs = list; lbIdx = 0; lbShow(); lbThumbs(); }
+}
+// ---- فصل الصورة المدموجة القديمة لأربع صور منفصلة (للمالك) ----
+async function splitLegacy(p) {
+  const s = await getDoc(doc(db, "partimg", p.id));
+  const src = s.exists() ? s.data().img || "" : "";
+  if (!src) throw new Error("مفيش صورة كاملة للقطعة دي");
+  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("الصورة مش بتتقرا")); i.src = src; });
+  const W = im.width, H = im.height, cw = W / 2, ch = H / 2;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0);
+  let three = false;
+  try {
+    const band = g.getImageData(Math.max(0, Math.round(cw) - 3), Math.round(ch) + 10, 6, Math.max(1, Math.round(ch) - 20)).data;
+    let non = 0; const tot = band.length / 4;
+    for (let i = 0; i < band.length; i += 4) if (band[i] < 245 || band[i + 1] < 245 || band[i + 2] < 245) non++;
+    three = non / tot > 0.02;
+  } catch (e) {}
+  const cells = three ? [[0, 0, cw, ch], [cw, 0, cw, ch], [cw / 2, ch, cw, ch]] : [[0, 0, cw, ch], [cw, 0, cw, ch], [0, ch, cw, ch], [cw, ch, cw, ch]];
+  const outs = cells.map(([x, y, w, h]) => {
+    const cc = document.createElement("canvas"); cc.width = Math.round(w); cc.height = Math.round(h);
+    const gg = cc.getContext("2d"); gg.fillStyle = "#fff"; gg.fillRect(0, 0, cc.width, cc.height); gg.drawImage(c, x, y, w, h, 0, 0, cc.width, cc.height);
+    let d = cc.toDataURL("image/jpeg", 0.88);
+    for (const q of [0.72, 0.6]) { if (d.length < 900000) break; d = cc.toDataURL("image/jpeg", q); }
+    return d;
+  });
+  const orig = await getDoc(doc(db, "partimg", p.id + "__orig"));
+  if (!orig.exists()) await setDoc(doc(db, "partimg", p.id + "__orig"), { img: src });
+  for (let i = 0; i < outs.length; i++) await setDoc(doc(db, "partimg", imgDocId(p.id, i + 1)), { img: outs[i] });
+  const thumb = await makeThumb(outs[0]);
+  await updateDoc(doc(db, "parts", p.id), { nimg: outs.length, thumb });
+  return outs.length;
 }
 const makeThumb = src => new Promise((res, rej) => {
   const i = new Image();
@@ -64,8 +129,9 @@ function render() {
   const shown = parts.filter(p => (cat === "الكل" || p.cat === cat) && (!deptF || p.dept === deptF) && `${p.name} ${p.code || ""} ${p.cat} ${p.model || ""} ${p.loc || ""} ${p.notes || ""} ${p.dept || ""} ${p.dims || ""} ${p.qtyu ? "تقريبي مش متأكد" : ""}`.toLowerCase().includes(q));
   $("empty").textContent = window.__ld ? "مفيش نتائج." : "جاري التحميل..."; $("empty").hidden = !!window.__ld && shown.length > 0;
   $("grid").replaceChildren(...shown.map(p => {
-    const img = el("img", { src: p.thumb || p.img || "", alt: p.name, loading: "lazy", onclick: () => openFull(p) });
-    const card = el("div", { className: "card" }, img,
+    const img = el("img", { src: p.thumb || p.img || "", alt: p.name, loading: "lazy", onclick: () => openGallery(p) });
+    const thumbWrap = el("div", { className: "thumbwrap" }, img, ...((p.nimg || 0) > 1 ? [el("span", { className: "imgcount", textContent: p.nimg + " صور" })] : []));
+    const card = el("div", { className: "card" }, thumbWrap,
       el("div", { className: "name", textContent: p.name }),
       el("div", { className: "meta", textContent: (p.code ? p.code + " · " : "") + p.cat + (p.dept ? " · " + p.dept : "") }),
  ...(p.model ? [el("div", { className: "meta", textContent: "موديل: " + p.model })] : []),
@@ -79,7 +145,7 @@ function render() {
       el("button", { className: "btn sec", type: "button", textContent: "-1", disabled: p.qty <= 0, onclick: () => updateDoc(doc(db, "parts", p.id), { qty: p.qty - 1 }) }),
       el("button", { className: "btn sec", type: "button", textContent: "تعديل", onclick: () => openEdit(p) }),
  (() => { const s = el("select", { className: "inp", title: "نقل لقسم آخر" }, el("option", { value: "", textContent: "نقل إلى…" }), ...DEPTS.filter(d => d !== p.dept).map(d => el("option", { value: d, textContent: d }))); s.onchange = async () => { if (!s.value) return; const to = s.value; if (confirm("نقل " + p.name + " إلى " + to + "؟")) { try { await updateDoc(doc(db, "parts", p.id), { dept: to }); flash("تم نقل القطعة إلى " + to); } catch (e) { flash("تعذر النقل: " + e.message); } } s.value = ""; }; return s; })(),
- el("button", { className: "btn sec", type: "button", textContent: "حذف", onclick: () => { if (confirm("حذف " + p.name + "؟")) { deleteDoc(doc(db, "parts", p.id)); deleteDoc(doc(db, "partimg", p.id)).catch(() => {}); } } })));
+ el("button", { className: "btn sec", type: "button", textContent: "حذف", onclick: () => deletePart(p) })));
     return card;
   }));
 }
@@ -115,16 +181,15 @@ function download(name, rows) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 $("expParts").onclick = () => download(`parts-${stamp()}.csv`, [["الاسم", "رقم القطعة", "التصنيف", "القسم", "الموديل", "المكان", "المقاس", "ملاحظات", "الكمية", "العدد مؤكد؟"], ...parts.map(p => [p.name, p.code, p.cat, p.dept, p.model, p.loc, p.dims, p.notes, p.qtyu ? p.qty + " (تقريبي)" : p.qty, p.qtyu ? "لا" : "نعم"])]);
 $("expReqs").onclick = () => download(`requests-${stamp()}.csv`, [["القطعة", "اسم الطالب", "قسم الطالب", "رقم/إيميل", "الوقت", "الحالة", "تم التسليم"], ...reqs.map(r => [r.partName, r.name, r.dept, r.phone, r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString("ar-EG") : "", ({ pending: "في الانتظار", rejected: "مرفوض" })[r.status] || "تمت الموافقة", r.done ? "نعم" : "لا"])]);
-$("mclose").onclick = () => { $("modal").hidden = true; modalPartId = null; };
 
 // ---- نسخة احتياطية كاملة (JSON فيه الصور) + تحويل القطع القديمة للنظام السريع ----
 $("backup").onclick = async () => {
   $("backup").disabled = true;
   try {
     const snap = await getDocs(collection(db, "partimg")), imgMap = {};
-    snap.forEach(d => { imgMap[d.id] = d.data().img; });
+    snap.forEach(d => { const parts_ = d.id.split("__"), suf = parts_[1]; if (suf === "orig") return; (imgMap[parts_[0]] = imgMap[parts_[0]] || [])[Number(suf || 1) - 1] = d.data().img; });
     const iso = t => t && t.toDate ? t.toDate().toISOString() : null;
-    const data = { exportedAt: new Date().toISOString(), parts: parts.map(p => ({ ...p, createdAt: iso(p.createdAt), img: p.img || imgMap[p.id] || null })), requests: reqs.map(r => ({ ...r, createdAt: iso(r.createdAt), decidedAt: iso(r.decidedAt) })) };
+    const data = { exportedAt: new Date().toISOString(), parts: parts.map(p => ({ ...p, createdAt: iso(p.createdAt), img: p.img || (imgMap[p.id] || [])[0] || null, imgs: (imgMap[p.id] || []).filter(Boolean) })), requests: reqs.map(r => ({ ...r, createdAt: iso(r.createdAt), decidedAt: iso(r.decidedAt) })) };
     const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" })), download: `backup-${stamp()}.json` });
     document.body.append(a); a.click(); a.remove();
     flash("اتنزّلت النسخة الاحتياطية (" + data.parts.length + " قطعة).");
@@ -150,6 +215,85 @@ $("migrate").onclick = async () => {
   }
   st.textContent = "تم تحويل " + ok + " قطعة" + (fail ? "، وفشل " + fail + " (التفاصيل في الـconsole)" : "") + ".";
   $("migrate").disabled = false;
+};
+
+// ---- حذف قطعة مع كل صورها ----
+function deletePart(p) {
+  if (!confirm("حذف " + p.name + "؟")) return;
+  const n = Math.max(1, p.nimg || 1), ids = [p.id + "__orig", ...Array.from({ length: n }, (_, k) => imgDocId(p.id, k + 1))];
+  deleteDoc(doc(db, "parts", p.id)).catch(() => {});
+  ids.forEach(id => deleteDoc(doc(db, "partimg", id)).catch(() => {}));
+}
+
+// ---- ربط أزرار المعرض ----
+$("lbClose").onclick = closeGallery;
+$("lbPrev").onclick = () => lbNav(-1);
+$("lbNext").onclick = () => lbNav(1);
+$("lbZoomIn").onclick = () => { const r = $("lbStage").getBoundingClientRect(); lbZoomTo(lbScale * 1.7, r.left + r.width / 2, r.top + r.height / 2); };
+$("lbZoomOut").onclick = () => { const r = $("lbStage").getBoundingClientRect(); lbZoomTo(lbScale / 1.7, r.left + r.width / 2, r.top + r.height / 2); };
+$("lbReset").onclick = () => { lbScale = 1; lbX = 0; lbY = 0; lbApply(); };
+document.addEventListener("keydown", e => {
+  if ($("lb").hidden) return;
+  if (e.key === "Escape") closeGallery();
+  else if (e.key === "ArrowLeft") lbNav(1);
+  else if (e.key === "ArrowRight") lbNav(-1);
+});
+const lbStageEl = $("lbStage"), lbPts = new Map();
+let lbPinch = null, lbDrag = null, lbMoved = 0;
+lbStageEl.addEventListener("pointerdown", e => {
+  try { lbStageEl.setPointerCapture(e.pointerId); } catch (err) {}
+  lbPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (lbPts.size === 2) { const [a, b] = [...lbPts.values()]; lbPinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: lbScale, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; lbDrag = null; lbMoved = 99; }
+  else if (lbPts.size === 1) { lbDrag = { x: e.clientX, y: e.clientY, sx: lbX, sy: lbY, s: lbScale }; lbMoved = 0; }
+});
+lbStageEl.addEventListener("pointermove", e => {
+  if (!lbPts.has(e.pointerId)) return;
+  lbPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (lbPts.size >= 2 && lbPinch) {
+    const [a, b] = [...lbPts.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    lbZoomTo(lbPinch.s * d / lbPinch.d, mx, my);
+    lbX += mx - lbPinch.mx; lbY += my - lbPinch.my; lbPinch.mx = mx; lbPinch.my = my; lbClamp(); lbApply();
+  } else if (lbDrag) {
+    const dx = e.clientX - lbDrag.x, dy = e.clientY - lbDrag.y;
+    lbMoved = Math.max(lbMoved, Math.hypot(dx, dy));
+    if (lbDrag.s > 1) { lbX = lbDrag.sx + dx; lbY = lbDrag.sy + dy; lbClamp(); lbApply(); }
+  }
+});
+const lbEnd = e => {
+  lbPts.delete(e.pointerId);
+  if (lbPts.size < 2) lbPinch = null;
+  if (lbPts.size === 0) {
+    if (lbDrag && lbDrag.s === 1 && lbMoved > 45) { const dx = e.clientX - lbDrag.x, dy = e.clientY - lbDrag.y; if (Math.abs(dx) > Math.abs(dy)) lbNav(dx < 0 ? 1 : -1); }
+    lbDrag = null;
+  }
+};
+lbStageEl.addEventListener("pointerup", lbEnd);
+lbStageEl.addEventListener("pointercancel", lbEnd);
+lbStageEl.addEventListener("wheel", e => { e.preventDefault(); lbZoomTo(lbScale * Math.exp(-e.deltaY * 0.0018), e.clientX, e.clientY); }, { passive: false });
+lbStageEl.addEventListener("dblclick", e => {
+  e.preventDefault();
+  if (lbScale > 1.05) { lbScale = 1; lbX = 0; lbY = 0; lbApply(); } else lbZoomTo(2.6, e.clientX, e.clientY);
+});
+$("lbSplit").onclick = async () => {
+  const p = lbPart; if (!p) return;
+  if (!confirm("هفصل الصورة المدموجة لصور منفصلة؟ (الصورة الأصلية بتتحفظ ومش بتتمسح)")) return;
+  const b = $("lbSplit"); b.disabled = true; b.textContent = "جاري الفصل…";
+  try { const n = await splitLegacy(p); flash("اتفصلت لـ " + n + " صور منفصلة."); await openGallery({ ...p, nimg: n }); }
+  catch (e) { flash("تعذر الفصل: " + e.message); }
+  b.disabled = false; b.textContent = "افصل الصور";
+};
+$("splitAll").onclick = async () => {
+  const todo = parts.filter(p => !p.nimg);
+  if (!todo.length) { flash("كل القطع صورها منفصلة بالفعل."); return; }
+  if (!confirm("هفصل صور " + todo.length + " قطعة قديمة لصور منفصلة. العملية ممكن تاخد دقيقة. نكمل؟")) return;
+  const b = $("splitAll"), st = $("migStatus"); b.disabled = true;
+  let ok = 0, fail = 0;
+  for (const p of todo) {
+    st.textContent = "فصل صور " + (ok + fail + 1) + " من " + todo.length + ": " + p.name;
+    try { await splitLegacy(p); ok++; } catch (e) { fail++; console.error("split failed", p.id, e); }
+  }
+  st.textContent = "تم فصل " + ok + " قطعة" + (fail ? "، وفشل " + fail + " (التفاصيل في الـconsole)" : "") + ".";
+  b.disabled = false;
 };
 
 // ---- request a part ----
@@ -287,12 +431,12 @@ onAuthStateChanged(auth, u => {
   render();
 });
 
-// ---- add part: capture 3-4 shots, merge ----
-let shots = [], mergedUrl = "", dimsEdited = false;
+// ---- add part: capture up to 4 shots, saved separately ----
+let shots = [], dimsEdited = false;
 const dimsOf = () => shots.filter(b => b.mm).flatMap(b => Array.isArray(b.mm) ? b.mm.map(d => d.kind + " " + d.txt) : [b.mm.kind + " " + b.mm.mm + " مم"]).join("، ");
 const drawShots = () => {
   $("shots").replaceChildren(...[0, 1, 2, 3].map(i => el("div", { className: "shot" }, shots[i] ? el("img", { src: URL.createObjectURL(shots[i]), alt: "لقطة " + (i + 1) }) : "لقطة " + (i + 1) + (i > 2 ? " (اختياري)" : ""))));
-  $("merge").disabled = shots.length < 3; $("shoot").disabled = $("gallery").disabled = shots.length >= 4; if (!dimsEdited) $("fdims").value = dimsOf(); checkSave(); persistShots();
+  $("shoot").disabled = $("gallery").disabled = shots.length >= 4; if (!dimsEdited) $("fdims").value = dimsOf(); checkSave(); persistShots();
 };
 $("fdims").oninput = () => dimsEdited = true;
 // ننسخ بايتات الصورة فورًا قبل ما نفرّغ الحقل (على أندرويد تفريغ الحقل بيبوّظ الملف فتظهر الصورة مكسورة)
@@ -322,43 +466,45 @@ const addFiles = async e => {
   for (const f of fl) { try { got.push(await normShot(f)); } catch (err) { bad.push(err.message); } }
   inp.value = "";
   if (bad.length) flash("في " + bad.length + " صورة ما اتقرتش (" + bad[0] + "). جرّب تختارها تاني أو حوّلها JPEG.");
-  shots = [...shots, ...got].slice(0, 4); mergedUrl = ""; $("merged").hidden = true; drawShots();
+  shots = [...shots, ...got].slice(0, 4); drawShots();
 };
 $("cam").onchange = addFiles; $("pick").onchange = addFiles;
 // ---- الكاميرا = شاشة القياس AR (WebXR): قيس، التقط لقطة بالقياس، كرر لحد ٤ لقطات، وارجع للفورم ----
 $("shoot").onclick = () => startAR();
 $("plain").onclick = () => $("cam").click();
 $("gallery").onclick = () => $("pick").click();
-$("clear").onclick = () => { dimsEdited = false; shots = []; mergedUrl = ""; $("merged").hidden = true; drawShots(); };
+$("clear").onclick = () => { dimsEdited = false; shots = []; drawShots(); };
 const loadImg = f => new Promise((res, rej) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("في لقطة مش بتتقرا، امسح اللقطات وجرّب تاني")); i.src = u; });
-async function combine(files) {
-  // كل لقطة بتظهر كاملة من غير قص: الخلية بنسبة الصور الحقيقية (الوسيط)
-  const imgs = await Promise.all(files.map(loadImg));
-  const rs = imgs.map(i => i.width / i.height).sort((x, y) => x - y), r = rs[Math.floor(rs.length / 2)];
-  for (const cw of [1000, 850, 700, 600]) {
-    const ch = Math.round(cw / r), pad = 6, c = document.createElement("canvas"); c.width = cw * 2; c.height = ch * 2;
-    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-    const cells = [[0, 0], [cw, 0], [0, ch], [cw, ch]];
-    if (imgs.length === 3) cells[2] = [cw / 2, ch]; // الثالثة في النص تحت
-    imgs.forEach((im, i) => { const [x, y] = cells[i], k = Math.min((cw - 2 * pad) / im.width, (ch - 2 * pad) / im.height), w = im.width * k, h = im.height * k;
-      g.drawImage(im, x + (cw - w) / 2, y + (ch - h) / 2, w, h); });
-    for (const qlt of [0.92, 0.85, 0.75, 0.65]) { const d = c.toDataURL("image/jpeg", qlt); if (d.length < 900000) return d; } // حد Firestore 1MB للمستند
-  }
-  throw new Error("الصورة كبيرة، جرّب لقطات أقل");
+// كل صورة بتتحفظ لوحدها من غير دمج: نجهّزها JPEG بحد أقصى 1600px وتفضل تحت حد المستند (1MB)
+const encJpeg = (im, maxSide, q) => {
+  const k = Math.min(1, maxSide / Math.max(im.width, im.height));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+};
+async function fitData(blob) {
+  const im = await imgFromBlob(blob);
+  for (const [side, q] of [[1600, 0.88], [1400, 0.8], [1200, 0.72], [1000, 0.62], [800, 0.55]]) { const d = encJpeg(im, side, q); if (d.length < 900000) return d; }
+  return encJpeg(im, 700, 0.5);
 }
-$("merge").onclick = async () => { $("merge").disabled = true; $("saveErr").textContent = ""; try { mergedUrl = await combine(shots); $("merged").src = mergedUrl; $("merged").hidden = false; } catch (e) { $("saveErr").textContent = e.message; } $("merge").disabled = shots.length < 3; checkSave(); };
-const checkSave = () => $("save").disabled = !(mergedUrl && $("fname").value.trim() && $("fcat").value.trim());
+const checkSave = () => $("save").disabled = !(shots.length && $("fname").value.trim() && $("fcat").value.trim());
 ["fname", "fcat"].forEach(i => $(i).oninput = checkSave);
 $("save").onclick = async () => {
   $("save").disabled = true; $("saveErr").textContent = "";
-  const done = () => { shots = []; mergedUrl = ""; $("merged").hidden = true; ["fname", "fcode", "fcat", "fmodel", "floc", "fnotes", "fdims"].forEach(i => $(i).value = ""); dimsEdited = false; $("fdept").value = ""; $("fqty").value = "1"; $("fqtyu").checked = false; drawShots(); flash("تمت إضافة القطعة."); localStorage.removeItem("draft"); localStorage.removeItem("draftu"); };
+  const ref = doc(collection(db, "parts")), written = [];
+  const done = () => { shots = []; ["fname", "fcode", "fcat", "fmodel", "floc", "fnotes", "fdims"].forEach(i => $(i).value = ""); dimsEdited = false; $("fdept").value = ""; $("fqty").value = "1"; $("fqtyu").checked = false; drawShots(); flash("تمت إضافة القطعة."); localStorage.removeItem("draft"); localStorage.removeItem("draftu"); };
   try {
-    const thumb = await makeThumb(mergedUrl);
-    const ref = doc(collection(db, "parts"));
-    await setDoc(doc(db, "partimg", ref.id), { img: mergedUrl });
-    await setDoc(ref, { name: $("fname").value.trim(), code: $("fcode").value.trim(), cat: $("fcat").value.trim(), dept: $("fdept").value, model: $("fmodel").value.trim(), loc: $("floc").value.trim(), dims: $("fdims").value.trim(), notes: $("fnotes").value.trim(), qty: (n => $("fqtyu").checked && !n ? 1 : n)(Math.max(0, parseInt($("fqty").value) || 0)), qtyu: $("fqtyu").checked, thumb, createdAt: serverTimestamp() });
+    const datas = [];
+    for (const b of shots) datas.push(await fitData(b)); // كل صورة لوحدها
+    const thumb = await makeThumb(datas[0]);
+    for (let i = 0; i < datas.length; i++) { const id = imgDocId(ref.id, i + 1); await setDoc(doc(db, "partimg", id), { img: datas[i] }); written.push(id); }
+    await setDoc(ref, { name: $("fname").value.trim(), code: $("fcode").value.trim(), cat: $("fcat").value.trim(), dept: $("fdept").value, model: $("fmodel").value.trim(), loc: $("floc").value.trim(), dims: $("fdims").value.trim(), notes: $("fnotes").value.trim(), qty: (n => $("fqtyu").checked && !n ? 1 : n)(Math.max(0, parseInt($("fqty").value) || 0)), qtyu: $("fqtyu").checked, thumb, nimg: datas.length, createdAt: serverTimestamp() });
     done();
-  } catch (e) { if (e && e.code === "already-exists") { done(); return; } $("saveErr").textContent = "تعذر الحفظ: " + e.message; checkSave(); }
+  } catch (e) {
+    for (const id of written) deleteDoc(doc(db, "partimg", id)).catch(() => {});
+    if (e && e.code === "already-exists") { done(); return; }
+    $("saveErr").textContent = "تعذر الحفظ: " + e.message; checkSave();
+  }
 };
 // ---- حفظ مؤقت للصور والبيانات لحد ما تحفظ القطعة (لو المتصفح اتقفل في الخلفية) ----
 let idbOk = false;
@@ -368,7 +514,7 @@ async function restoreShots() {
  try { const d = await idb(), all = await new Promise((res, rej) => { const q = d.transaction("s").objectStore("s").getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   shots = all.map(x => { if (x.mm) x.blob.mm = x.mm; return x.blob; }).filter(b => b && b.size > 0).slice(0, 4); } catch (e) {}
  idbOk = true; drawShots();
- if (shots.length) { flash("رجّعت الصور اللي كانت متصورة."); if (shots.length >= 3) $("merge").click(); }
+ if (shots.length) flash("رجّعت الصور اللي كانت متصورة.");
 }
 const DF = ["fname", "fcode", "fcat", "fdept", "fmodel", "floc", "fnotes", "fdims", "fqty"];
 const saveDraft = () => { try { localStorage.setItem("draft", JSON.stringify(DF.map(i => $(i).value))); } catch (e) {} };
@@ -447,7 +593,7 @@ async function startAR() {
     A.src = await s.requestHitTestSource({ space: viewer });
     A.start = A.end = A.hit = null; A.list = []; A.wantShot = false; $("arPrev").style.display = "none"; arUpdateText();
     s.addEventListener("select", onSelect);
-    s.addEventListener("end", () => { xrSession = null; root.style.display = "none"; $("arPrev").style.display = "none"; A.src = null; drawShots(); if (shots.length >= 3 && !mergedUrl) $("merge").click(); });
+    s.addEventListener("end", () => { xrSession = null; root.style.display = "none"; $("arPrev").style.display = "none"; A.src = null; drawShots(); });
     const hist = [];
     const loop = (t, frame) => {
       if (!xrSession) return;
@@ -527,7 +673,7 @@ $("arUse").onclick = () => {
   const dims = SH.meas.map(m => ({ kind: kindOf(), txt: fmtLen(dist3(m[0], m[1])) }));
   composeShot().toBlob(b => {
     if (!b || shots.length >= 4) return;
-    b.mm = dims; shots.push(b); mergedUrl = ""; $("merged").hidden = true; $("arPrev").style.display = "none";
+    b.mm = dims; shots.push(b); $("arPrev").style.display = "none";
     A.start = A.end = null; A.list = []; drawShots(); arUpdateText();
     if (shots.length >= 4) { arToast("٤ لقطات تمام. برجعك للفورم."); setTimeout(() => { if (xrSession) xrSession.end(); }, 900); }
     else arToast("اتحفظت اللقطة " + shots.length + " من ٤. قيس وصوّر اللقطة اللي بعدها، أو اضغط خروج.", 3000);
