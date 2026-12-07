@@ -197,3 +197,24 @@ main{background:transparent;padding-top:14px}
   header h1{font-size:17px}
   main{padding:12px 12px 34px}
 }
+
+/* ---- معرض الصور: كل صورة لوحدها + زوم ---- */
+.card .thumbwrap{position:relative;display:block}
+.imgcount{position:absolute;bottom:6px;left:6px;background:#3b2424cc;color:#fff;font-size:12px;padding:2px 8px;border-radius:10px;pointer-events:none;z-index:2}
+body.lbnoscroll{overflow:hidden}
+.lb{position:fixed;inset:0;background:#120c0c;z-index:60;display:flex;flex-direction:column;color:#fff}
+.lbTop{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:linear-gradient(#000c,#0000);position:relative;z-index:2}
+.lbName{flex:1;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbCount{font-size:13px;color:#e9dcc9;background:#ffffff1f;padding:2px 10px;border-radius:12px}
+.lbBtn{background:#ffffff1f;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:16px;font-family:inherit;cursor:pointer}
+.lbBtn:active{background:#ffffff33}
+.lbStage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.lbStage img{max-width:100%;max-height:100%;display:block;will-change:transform;transform-origin:center center;user-select:none;-webkit-user-drag:none}
+.lbNav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:#00000066;color:#fff;font-size:30px;line-height:1;border-radius:12px;cursor:pointer;z-index:3}
+.lbNav.prev{right:6px}.lbNav.next{left:6px}
+.lbBar{display:flex;gap:8px;justify-content:center;padding:8px 10px;flex-wrap:wrap}
+.lbThumbs{display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px}
+.lbTh{width:58px;height:58px;object-fit:cover;border-radius:8px;border:2px solid transparent;opacity:.6;cursor:pointer;flex:0 0 auto}
+.lbTh.on{border-color:var(--accent);opacity:1}
+.lbHint{text-align:center;font-size:12px;color:#c9b9a6;padding:0 10px calc(8px + env(safe-area-inset-bottom))}
+@media (max-width:480px){.lbThumbs{padding-bottom:calc(6px + env(safe-area-inset-bottom))}.lbName{font-size:14px}.lbBtn{padding:7px 10px;font-size:15px}}
