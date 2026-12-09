@@ -52,6 +52,10 @@ onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.ma
 const imgDocId = (pid, i) => (i <= 1 ? pid : pid + "__" + i);
 // كاش في الذاكرة + نسخة عرض مضغوطة (~1000px) عشان التقليب يبقى فوري
 const imgCache = new Map();
+// كاش دائم في المتصفح (IndexedDB) عشان الزيارة التانية تبقى فورية
+const idb = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open("partsimg", 1); r.onupgradeneeded = () => r.result.createObjectStore("img"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); })();
+async function idbGet(k) { try { const d = await idb(); return await new Promise(res => { const q = d.transaction("img", "readonly").objectStore("img").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function idbPut(k, v) { try { const d = await idb(); d.transaction("img", "readwrite").objectStore("img").put(v, k); } catch (e) {} }
 const dispId = (pid, i) => imgDocId(pid, i) + "d";
 async function getPartImg(pid, idx) {
   const k = pid + "|" + idx;
@@ -60,17 +64,19 @@ async function getPartImg(pid, idx) {
 }
 async function makeDisplay(src) {
   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-  return encJpeg(im, 1000, 0.72);
+  return encJpeg(im, 1200, 0.75);
 }
 async function getDisplayImg(pid, idx) {
   const k = pid + "|d" + idx;
   if (imgCache.has(k)) return imgCache.get(k);
-  try { const s = await getDoc(doc(db, "partimg", dispId(pid, idx))); if (s.exists() && s.data().img) { imgCache.set(k, s.data().img); return s.data().img; } } catch (e) {}
+  const stored = await idbGet(k);
+  if (stored) { imgCache.set(k, stored); return stored; }
+  try { const s = await getDoc(doc(db, "partimg", dispId(pid, idx))); if (s.exists() && s.data().img) { imgCache.set(k, s.data().img); idbPut(k, s.data().img); return s.data().img; } } catch (e) {}
   const full = await getPartImg(pid, idx);
   if (!full) return "";
   let small = full;
   try { small = await makeDisplay(full); if (isOwner) setDoc(doc(db, "partimg", dispId(pid, idx)), { img: small }).catch(() => {}); } catch (e) {}
-  imgCache.set(k, small);
+  imgCache.set(k, small); idbPut(k, small);
   return small;
 }
 async function preloadPart(p) { const n = Math.max(1, p.nimg || 1); await Promise.all(Array.from({ length: n }, (_, k) => getDisplayImg(p.id, k + 1).catch(() => ""))); }
