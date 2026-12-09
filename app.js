@@ -150,12 +150,13 @@ function render() {
   $("grid").replaceChildren(...shown.map(p => {
     const nImg = Math.max(1, p.nimg || 1); let ci = 0;
     const img = el("img", { src: p.thumb || p.img || "", alt: p.name, loading: "lazy", onclick: () => openGallery(p) });
-    const cnt = el("span", { className: "imgcount", textContent: "1 / " + nImg });
-    const step = async d => { ci = (ci + d + nImg) % nImg; cnt.textContent = (ci + 1) + " / " + nImg;
+    const arN = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+    const cnt = el("span", { className: "imgcount", textContent: arN(1) + "/" + arN(nImg) });
+    const step = async d => { ci = (ci + d + nImg) % nImg; cnt.textContent = arN(ci + 1) + "/" + arN(nImg);
       try { const s = await getDoc(doc(db, "partimg", imgDocId(p.id, ci + 1))); if (s.exists() && s.data().img) img.src = s.data().img; } catch (e) {} };
-    const nav = (txt, d, side, lab) => el("button", { type: "button", textContent: txt, "aria-label": lab,
+    const nav = (txt, d, side, lab) => { const b = el("button", { type: "button", textContent: txt,
       style: "position:absolute;top:50%;transform:translateY(-50%);" + side + ":6px;z-index:3;width:32px;height:32px;border:0;border-radius:50%;background:rgba(59,36,36,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer",
-      onclick: e => { e.stopPropagation(); step(d); } });
+      onclick: e => { e.stopPropagation(); step(d); } }); b.setAttribute("aria-label", lab); return b; };
     const thumbWrap = el("div", { className: "thumbwrap", style: "position:relative" }, img, ...(nImg > 1 ? [cnt, nav("‹", 1, "left", "الصورة التالية"), nav("›", -1, "right", "الصورة السابقة")] : []));
     let swx = null;
     thumbWrap.addEventListener("touchstart", e => { swx = e.touches[0].clientX; }, { passive: true });
