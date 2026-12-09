@@ -53,6 +53,9 @@
     <div class="row"><input id="newDept" class="inp" placeholder="قسم جديد"><button id="addDept" class="btn sec" type="button">إضافة قسم</button></div>
     <input id="fmodel" class="inp" placeholder="الموديل (اختياري)">
     <input id="floc" class="inp" placeholder="مكان القطعة في المخزن (اختياري)">
+    <div class="hint" style="margin:8px 0 2px">اختيارات المكان (علّم على اللي ينطبق)</div>
+    <div id="flocs"></div>
+    <div class="row"><input id="newLoc" class="inp" placeholder="مكان جديد"><button id="addLoc" class="btn sec" type="button">إضافة مكان</button></div>
     <input id="fdims" class="inp" placeholder="المقاس (بيتملّي من قياس الكاميرا، أو اكتبه: طول 120 مم، قطر 40 مم)">
     <textarea id="fnotes" class="inp" rows="2" placeholder="ملاحظات / وصف (اختياري)"></textarea>
     <label class="lbl" for="fqty">الكمية (العدد الموجود في المخزن)</label>
@@ -105,6 +108,7 @@
   <select id="edept" class="inp"></select>
   <input id="emodel" class="inp" placeholder="الموديل">
   <input id="eloc" class="inp" placeholder="مكان القطعة في المخزن">
+  <div id="elocs"></div>
   <input id="edims" class="inp" placeholder="المقاس">
   <textarea id="enotes" class="inp" rows="2" placeholder="ملاحظات / وصف"></textarea>
   <label class="lbl" for="eqty">الكمية (العدد الموجود في المخزن)</label>
@@ -122,6 +126,6 @@
 <div class="r"><button id="arUse" class="pri" type="button">✔ استخدم اللقطة</button><button id="arRetry" type="button">إعادة</button></div></div>
 <div id="arToast"></div>
 </div>
-<script type="module" src="app.js?v=20261207g"></script>
+<script type="module" src="app.js?v=20261209a"></script>
 </body>
 </html>
