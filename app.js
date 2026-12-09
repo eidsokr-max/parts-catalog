@@ -10,6 +10,25 @@ if (firebaseConfig.apiKey === "PASTE_HERE") { $("cfgWarn").hidden = false; throw
 const app = initializeApp(firebaseConfig), db = getFirestore(app), auth = getAuth(app);
 
 const BASE_DEPTS = ["الصيانة العامة", "صيانة IS", "صيانة الكولد إند", "صيانة المكابس", "فريق التغييرات", "التشكيل", "مخزن مستلزمات"];
+const BASE_LOCS = ["مصنع ١", "مصنع ٢", "مصنع ٣", "مخزن ٤"];
+const extraLocs = () => { try { return JSON.parse(localStorage.getItem("xlocs") || "[]"); } catch (e) { return []; } };
+let LOCS = [...BASE_LOCS], metaLocs = [];
+async function loadMetaLocs() {
+  try { const s = await getDoc(doc(db, "meta", "locations")); const l = s.exists() ? s.data().list : null; if (Array.isArray(l)) metaLocs = l; } catch (e) {}
+  fillLocs();
+}
+function fillLocs() {
+  LOCS = [...new Set([...BASE_LOCS, ...metaLocs, ...extraLocs(), ...parts.flatMap(p => Array.isArray(p.locs) ? p.locs : [])])];
+  renderLocBoxes("flocs", null);
+  renderLocBoxes("elocs", editPart ? (editPart.locs || []) : null);
+}
+function renderLocBoxes(id, selected) {
+  const box = $(id); if (!box) return;
+  const sel = new Set(selected || [...box.querySelectorAll("input:checked")].map(i => i.value));
+  box.style.cssText = "display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0";
+  box.replaceChildren(...LOCS.map(l => el("label", { className: "lbl", style: "margin:0" }, el("input", { type: "checkbox", value: l, checked: sel.has(l) }), " " + l)));
+}
+const checkedLocs = id => { const b = $(id); return b ? [...b.querySelectorAll("input:checked")].map(i => i.value) : []; };
 const extraDepts = () => { try { return JSON.parse(localStorage.getItem("xdepts") || "[]"); } catch (e) { return []; } };
 let DEPTS = [...BASE_DEPTS];
 const DSEL = [["deptFilter", "كل الأقسام"], ["fdept", "القسم (اختياري)"], ["edept", "القسم"], ["rdept", "قسمك (اختياري)"]];
@@ -20,7 +39,7 @@ function fillDepts() {
 }
 let deptF = "", editPart = null;
 let parts = [];
-fillDepts();
+fillDepts(); loadMetaLocs();
 $("deptFilter").onchange = e => { deptF = e.target.value; render(); };
 let cat = "الكل", isOwner = false, reqPart = null, unsubReq = null;
 const flash = t => { const m = $("msg"); m.textContent = t; m.hidden = false; setTimeout(() => m.hidden = true, 6000); };
@@ -121,21 +140,32 @@ const makeThumb = src => new Promise((res, rej) => {
 });
 
 function render() {
-  fillDepts(); deptF = $("deptFilter").value;
+  fillDepts(); fillLocs(); deptF = $("deptFilter").value;
   const cats = [...new Set(parts.map(p => p.cat))];
   const chips = $("chips"); chips.replaceChildren(...["الكل", ...cats].map(c => el("button", { type: "button", className: "chip" + (c === cat ? " on" : ""), textContent: c, onclick: () => { cat = c; render(); } })));
   $("cats").replaceChildren(...cats.map(c => el("option", { value: c })));
   const q = $("q").value.trim().toLowerCase();
-  const shown = parts.filter(p => (cat === "الكل" || p.cat === cat) && (!deptF || p.dept === deptF) && `${p.name} ${p.code || ""} ${p.cat} ${p.model || ""} ${p.loc || ""} ${p.notes || ""} ${p.dept || ""} ${p.dims || ""} ${p.qtyu ? "تقريبي مش متأكد" : ""}`.toLowerCase().includes(q));
+  const shown = parts.filter(p => (cat === "الكل" || p.cat === cat) && (!deptF || p.dept === deptF) && `${p.name} ${p.code || ""} ${p.cat} ${p.model || ""} ${p.loc || ""} ${(p.locs || []).join(" ")} ${p.notes || ""} ${p.dept || ""} ${p.dims || ""} ${p.qtyu ? "تقريبي مش متأكد" : ""}`.toLowerCase().includes(q));
   $("empty").textContent = window.__ld ? "مفيش نتائج." : "جاري التحميل..."; $("empty").hidden = !!window.__ld && shown.length > 0;
   $("grid").replaceChildren(...shown.map(p => {
+    const nImg = Math.max(1, p.nimg || 1); let ci = 0;
     const img = el("img", { src: p.thumb || p.img || "", alt: p.name, loading: "lazy", onclick: () => openGallery(p) });
-    const thumbWrap = el("div", { className: "thumbwrap" }, img, ...((p.nimg || 0) > 1 ? [el("span", { className: "imgcount", textContent: p.nimg + " صور" })] : []));
+    const cnt = el("span", { className: "imgcount", textContent: "1 / " + nImg });
+    const step = async d => { ci = (ci + d + nImg) % nImg; cnt.textContent = (ci + 1) + " / " + nImg;
+      try { const s = await getDoc(doc(db, "partimg", imgDocId(p.id, ci + 1))); if (s.exists() && s.data().img) img.src = s.data().img; } catch (e) {} };
+    const nav = (txt, d, side, lab) => el("button", { type: "button", textContent: txt, "aria-label": lab,
+      style: "position:absolute;top:50%;transform:translateY(-50%);" + side + ":6px;z-index:3;width:32px;height:32px;border:0;border-radius:50%;background:rgba(59,36,36,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer",
+      onclick: e => { e.stopPropagation(); step(d); } });
+    const thumbWrap = el("div", { className: "thumbwrap", style: "position:relative" }, img, ...(nImg > 1 ? [cnt, nav("‹", 1, "left", "الصورة التالية"), nav("›", -1, "right", "الصورة السابقة")] : []));
+    let swx = null;
+    thumbWrap.addEventListener("touchstart", e => { swx = e.touches[0].clientX; }, { passive: true });
+    thumbWrap.addEventListener("touchend", e => { if (swx === null) return; const dx = e.changedTouches[0].clientX - swx; swx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); }, { passive: true });
     const card = el("div", { className: "card" }, thumbWrap,
       el("div", { className: "name", textContent: p.name }),
       el("div", { className: "meta", textContent: (p.code ? p.code + " · " : "") + p.cat + (p.dept ? " · " + p.dept : "") }),
  ...(p.model ? [el("div", { className: "meta", textContent: "موديل: " + p.model })] : []),
- ...(p.loc ? [el("div", { className: "meta", textContent: "المكان: " + p.loc })] : []),
+ ...((p.locs && p.locs.length) ? [el("div", { className: "meta", textContent: "المكان: " + p.locs.join("، ") })] : []),
+ ...(p.loc ? [el("div", { className: "meta", textContent: "تفاصيل المكان: " + p.loc })] : []),
  ...(p.dims ? [el("div", { className: "meta", textContent: "المقاس: " + p.dims })] : []),
  ...(p.notes ? [el("div", { className: "meta", textContent: p.notes })] : []),
       el("div", { className: p.qty > 0 ? "" : "out", textContent: p.qty > 0 ? (p.qtyu ? "متاح: حوالي " + p.qty + " (العدد غير مؤكد)" : "متاح: " + p.qty) : "خلصت" }),
@@ -158,6 +188,7 @@ function renderLow() {
 function openEdit(p) {
  editPart = p; $("eerr").textContent = "";
  $("ename").value = p.name; $("ecode").value = p.code || ""; $("ecat").value = p.cat; $("edept").value = p.dept || ""; $("emodel").value = p.model || ""; $("eloc").value = p.loc || ""; $("edims").value = p.dims || ""; $("enotes").value = p.notes || ""; $("eqty").value = p.qty; $("equ").checked = !!p.qtyu;
+ renderLocBoxes("elocs", p.locs || []);
  $("editModal").hidden = false;
 }
 $("ecancel").onclick = () => $("editModal").hidden = true;
@@ -166,7 +197,7 @@ $("esave").onclick = async () => {
  if (!name || !c) { $("eerr").textContent = "الاسم والتصنيف مطلوبين"; return; }
  $("esave").disabled = true;
  try {
- await updateDoc(doc(db, "parts", editPart.id), { name, code: $("ecode").value.trim(), cat: c, dept: $("edept").value, model: $("emodel").value.trim(), loc: $("eloc").value.trim(), dims: $("edims").value.trim(), notes: $("enotes").value.trim(), qty: (n => $("equ").checked && !n ? 1 : n)(Math.max(0, parseInt($("eqty").value) || 0)), qtyu: $("equ").checked });
+ await updateDoc(doc(db, "parts", editPart.id), { name, code: $("ecode").value.trim(), cat: c, dept: $("edept").value, model: $("emodel").value.trim(), loc: $("eloc").value.trim(), dims: $("edims").value.trim(), notes: $("enotes").value.trim(), locs: checkedLocs("elocs"), qty: (n => $("equ").checked && !n ? 1 : n)(Math.max(0, parseInt($("eqty").value) || 0)), qtyu: $("equ").checked });
  $("editModal").hidden = true; flash("تم حفظ التعديل.");
  } catch (e) { $("eerr").textContent = "تعذر الحفظ: " + e.message; }
  $("esave").disabled = false;
@@ -498,7 +529,7 @@ $("save").onclick = async () => {
     for (const b of shots) datas.push(await fitData(b)); // كل صورة لوحدها
     const thumb = await makeThumb(datas[0]);
     for (let i = 0; i < datas.length; i++) { const id = imgDocId(ref.id, i + 1); await setDoc(doc(db, "partimg", id), { img: datas[i] }); written.push(id); }
-    await setDoc(ref, { name: $("fname").value.trim(), code: $("fcode").value.trim(), cat: $("fcat").value.trim(), dept: $("fdept").value, model: $("fmodel").value.trim(), loc: $("floc").value.trim(), dims: $("fdims").value.trim(), notes: $("fnotes").value.trim(), qty: (n => $("fqtyu").checked && !n ? 1 : n)(Math.max(0, parseInt($("fqty").value) || 0)), qtyu: $("fqtyu").checked, thumb, nimg: datas.length, createdAt: serverTimestamp() });
+    await setDoc(ref, { name: $("fname").value.trim(), code: $("fcode").value.trim(), cat: $("fcat").value.trim(), dept: $("fdept").value, model: $("fmodel").value.trim(), loc: $("floc").value.trim(), dims: $("fdims").value.trim(), notes: $("fnotes").value.trim(), locs: checkedLocs("flocs"), qty: (n => $("fqtyu").checked && !n ? 1 : n)(Math.max(0, parseInt($("fqty").value) || 0)), qtyu: $("fqtyu").checked, thumb, nimg: datas.length, createdAt: serverTimestamp() });
     done();
   } catch (e) {
     for (const id of written) deleteDoc(doc(db, "partimg", id)).catch(() => {});
@@ -530,6 +561,17 @@ $("addDept").onclick = () => {
  const n = $("newDept").value.trim(); if (!n) return;
  if (DEPTS.includes(n)) { flash("القسم موجود بالفعل."); return; }
  localStorage.setItem("xdepts", JSON.stringify([...extraDepts(), n])); $("newDept").value = ""; fillDepts(); $("fdept").value = n; flash("تمت إضافة القسم: " + n);
+};
+
+// ---- إضافة مكان جديد (المالك) ----
+$("addLoc").onclick = async () => {
+ const n = $("newLoc").value.trim(); if (!n) return;
+ if (LOCS.includes(n)) { flash("المكان موجود بالفعل."); return; }
+ const list = [...new Set([...BASE_LOCS, ...metaLocs, ...extraLocs(), n])];
+ let saved = false;
+ try { await setDoc(doc(db, "meta", "locations"), { list }); metaLocs = list; saved = true; } catch (e) {}
+ if (!saved) localStorage.setItem("xlocs", JSON.stringify([...extraLocs(), n]));
+ $("newLoc").value = ""; fillLocs(); flash("تمت إضافة المكان: " + n);
 };
 
 
