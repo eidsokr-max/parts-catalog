@@ -50,10 +50,34 @@ onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.ma
 // ---- الصور: نسخة صغيرة (thumb) للقائمة، وكل صورة كاملة في مستند لوحدها بيتحمّل لما تفتح القطعة ----
 // الصورة الأولى في partimg/{id}، والباقي في partimg/{id}__2 .. __n (كل صورة تحت حد المستند 1MB)
 const imgDocId = (pid, i) => (i <= 1 ? pid : pid + "__" + i);
+// كاش في الذاكرة + نسخة عرض مضغوطة (~1000px) عشان التقليب يبقى فوري
+const imgCache = new Map();
+const dispId = (pid, i) => imgDocId(pid, i) + "d";
+async function getPartImg(pid, idx) {
+  const k = pid + "|" + idx;
+  if (imgCache.has(k)) return imgCache.get(k);
+  try { const s = await getDoc(doc(db, "partimg", imgDocId(pid, idx))); const v = s.exists() ? (s.data().img || "") : ""; if (v) imgCache.set(k, v); return v; } catch (e) { return ""; }
+}
+async function makeDisplay(src) {
+  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  return encJpeg(im, 1000, 0.72);
+}
+async function getDisplayImg(pid, idx) {
+  const k = pid + "|d" + idx;
+  if (imgCache.has(k)) return imgCache.get(k);
+  try { const s = await getDoc(doc(db, "partimg", dispId(pid, idx))); if (s.exists() && s.data().img) { imgCache.set(k, s.data().img); return s.data().img; } } catch (e) {}
+  const full = await getPartImg(pid, idx);
+  if (!full) return "";
+  let small = full;
+  try { small = await makeDisplay(full); if (isOwner) setDoc(doc(db, "partimg", dispId(pid, idx)), { img: small }).catch(() => {}); } catch (e) {}
+  imgCache.set(k, small);
+  return small;
+}
+async function preloadPart(p) { const n = Math.max(1, p.nimg || 1); await Promise.all(Array.from({ length: n }, (_, k) => getDisplayImg(p.id, k + 1).catch(() => ""))); }
 async function loadPartImgs(p) {
   const n = Math.max(1, p.nimg || 1);
-  const snaps = await Promise.all(Array.from({ length: n }, (_, k) => getDoc(doc(db, "partimg", imgDocId(p.id, k + 1))).catch(() => null)));
-  return snaps.map(s => (s && s.exists() ? s.data().img || "" : "")).filter(Boolean);
+  const arr = await Promise.all(Array.from({ length: n }, (_, k) => getDisplayImg(p.id, k + 1).catch(() => "")));
+  return arr.filter(Boolean);
 }
 
 // ---- معرض الصور: كل صورة لوحدها، بزوم (قرّب بإصبعين على الموبايل، أو عجلة/دبل كليك على الكمبيوتر) ----
@@ -90,6 +114,7 @@ async function openGallery(p) {
   $("lbSplit").hidden = !(isOwner && !p.nimg);
   $("lb").hidden = false; document.body.classList.add("lbnoscroll");
   lbShow();
+  preloadPart(p).then(() => { if (lbPart === p) lbThumbs(); }).catch(() => {});
   let list = [];
   try { list = await loadPartImgs(p); } catch (e) { flash("تعذر تحميل الصور: " + e.message); }
   if (lbPart !== p) return;
@@ -153,7 +178,8 @@ function render() {
     const arN = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
     const cnt = el("span", { className: "imgcount", textContent: "صورة " + arN(1) + " من " + arN(nImg) });
     const step = async d => { ci = (ci + d + nImg) % nImg; cnt.textContent = "صورة " + arN(ci + 1) + " من " + arN(nImg);
-      try { const s = await getDoc(doc(db, "partimg", imgDocId(p.id, ci + 1))); if (s.exists() && s.data().img) img.src = s.data().img; } catch (e) {} };
+      preloadPart(p).catch(() => {});
+      try { const v = await getDisplayImg(p.id, ci + 1); if (v) img.src = v; } catch (e) {} };
     const nav = (txt, d, side, lab) => { const b = el("button", { type: "button", textContent: txt,
       style: "position:absolute;top:50%;transform:translateY(-50%);" + side + ":6px;z-index:3;width:32px;height:32px;border:0;border-radius:50%;background:rgba(59,36,36,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer",
       onclick: e => { e.stopPropagation(); step(d); } }); b.setAttribute("aria-label", lab); return b; };
@@ -261,7 +287,7 @@ function deletePart(p) {
 $("lbClose").onclick = closeGallery;
 $("lbPrev").onclick = () => lbNav(-1);
 $("lbNext").onclick = () => lbNav(1);
-$("lbZoomIn").onclick = () => { const r = $("lbStage").getBoundingClientRect(); lbZoomTo(lbScale * 1.7, r.left + r.width / 2, r.top + r.height / 2); };
+$("lbZoomIn").onclick = () => { const r = $("lbStage").getBoundingClientRect(); lbZoomTo(lbScale * 1.7, r.left + r.width / 2, r.top + r.height / 2); if (lbScale > 1.5 && lbPart) getPartImg(lbPart.id, lbIdx + 1).then(f => { if (f && lbImgs[lbIdx] !== f) { lbImgs[lbIdx] = f; lbShow(); } }).catch(() => {}); };
 $("lbZoomOut").onclick = () => { const r = $("lbStage").getBoundingClientRect(); lbZoomTo(lbScale / 1.7, r.left + r.width / 2, r.top + r.height / 2); };
 $("lbReset").onclick = () => { lbScale = 1; lbX = 0; lbY = 0; lbApply(); };
 document.addEventListener("keydown", e => {
