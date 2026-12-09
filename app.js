@@ -43,8 +43,21 @@ fillDepts(); loadMetaLocs();
 $("deptFilter").onchange = e => { deptF = e.target.value; render(); };
 let cat = "الكل", isOwner = false, reqPart = null, unsubReq = null;
 const flash = t => { const m = $("msg"); m.textContent = t; m.hidden = false; setTimeout(() => m.hidden = true, 6000); };
+const arN = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 
-onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); render(); renderLow(); },
+// عرض فوري من نسخة محفوظة محليًا، وبعدها تحديث من السيرفر
+const PARTS_CACHE = "partsCache1";
+function readPartsCache() {
+  try {
+    const o = JSON.parse(localStorage.getItem(PARTS_CACHE) || "null");
+    if (!o || !Array.isArray(o.parts) || !o.parts.length) return null;
+    if (Date.now() - (o.t || 0) > 14 * 864e5) return null;
+    return o.parts;
+  } catch (e) { return null; }
+}
+function writePartsCache(ps) { try { localStorage.setItem(PARTS_CACHE, JSON.stringify({ t: Date.now(), parts: ps })); } catch (e) {} }
+{ const c = readPartsCache(); if (c) { window.__ld = true; parts = c; render(); } }
+onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); render(); renderLow(); writePartsCache(parts); },
   e => flash("تعذر تحميل القطع: " + e.message));
 
 // ---- الصور: نسخة صغيرة (thumb) للقائمة، وكل صورة كاملة في مستند لوحدها بيتحمّل لما تفتح القطعة ----
@@ -106,7 +119,7 @@ function lbZoomTo(s, cx, cy) {
 function lbShow() {
   lbImg().src = lbImgs[lbIdx] || "";
   lbScale = 1; lbX = 0; lbY = 0; lbApply();
-  $("lbCount").textContent = lbImgs.length > 1 ? (lbIdx + 1) + " / " + lbImgs.length : "";
+  $("lbCount").textContent = lbImgs.length > 1 ? "صورة " + arN(lbIdx + 1) + " من " + arN(lbImgs.length) : "";
   $("lbPrev").hidden = $("lbNext").hidden = lbImgs.length < 2;
   [...$("lbThumbs").children].forEach((b, i) => b.classList.toggle("on", i === lbIdx));
 }
