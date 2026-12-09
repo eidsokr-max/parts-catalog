@@ -151,8 +151,8 @@ function render() {
     const nImg = Math.max(1, p.nimg || 1); let ci = 0;
     const img = el("img", { src: p.thumb || p.img || "", alt: p.name, loading: "lazy", onclick: () => openGallery(p) });
     const arN = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
-    const cnt = el("span", { className: "imgcount", textContent: arN(1) + "/" + arN(nImg) });
-    const step = async d => { ci = (ci + d + nImg) % nImg; cnt.textContent = arN(ci + 1) + "/" + arN(nImg);
+    const cnt = el("span", { className: "imgcount", textContent: "صورة " + arN(1) + " من " + arN(nImg) });
+    const step = async d => { ci = (ci + d + nImg) % nImg; cnt.textContent = "صورة " + arN(ci + 1) + " من " + arN(nImg);
       try { const s = await getDoc(doc(db, "partimg", imgDocId(p.id, ci + 1))); if (s.exists() && s.data().img) img.src = s.data().img; } catch (e) {} };
     const nav = (txt, d, side, lab) => { const b = el("button", { type: "button", textContent: txt,
       style: "position:absolute;top:50%;transform:translateY(-50%);" + side + ":6px;z-index:3;width:32px;height:32px;border:0;border-radius:50%;background:rgba(59,36,36,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer",
