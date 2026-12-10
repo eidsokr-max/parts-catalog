@@ -1,0 +1,12 @@
+/* ===== Dec 10 2026 — شارة NEW للقطع الجديدة ===== */
+.newpill{
+  display:inline-block;padding:3px 9px;border-radius:999px;
+  background:linear-gradient(135deg,#e08a1e,#b45f06);
+  color:#fff;font-size:11px;font-weight:800;letter-spacing:.8px;line-height:1.5;
+  box-shadow:0 2px 6px #00000038;white-space:nowrap;vertical-align:middle;
+}
+.card .thumbwrap .newpill{position:absolute;top:6px;right:6px;z-index:4;pointer-events:none;font-size:12px;padding:3px 10px}
+.lbNew{flex:0 0 auto;align-self:center;font-size:12px;padding:3px 10px}
+.btn.newoff{color:#8a4b00;border-color:#e08a1e;background:#fff7ea;font-weight:700}
+.btn.newoff:hover:not(:disabled){background:#ffeed6}
+@media(max-width:559px){.card .thumbwrap .newpill{font-size:11px;padding:2px 8px;top:5px;right:5px}}
