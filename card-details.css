@@ -1,0 +1,5 @@
+/* ===== Dec 10 2026 — تفاصيل الكارت: سطرين + «المزيد» ===== */
+.details{white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:13px;color:#7a6f66;line-height:1.45}
+.details.open{display:block;overflow:visible}
+.more{align-self:flex-start;margin:0;padding:0 2px;border:0;background:none;color:#8a4b00;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;min-height:30px;touch-action:manipulation}
+.more[hidden]{display:none}
