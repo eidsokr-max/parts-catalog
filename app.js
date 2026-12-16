@@ -164,8 +164,24 @@ function lbShow() {
 }
 function lbThumbs() { $("lbThumbs").replaceChildren(...lbImgs.map((s, i) => el("img", { className: "lbTh" + (i === lbIdx ? " on" : ""), src: s, alt: "", onclick: () => { lbIdx = i; lbShow(); } }))); }
 function lbNav(d) { if (lbImgs.length < 2) return; lbIdx = (lbIdx + d + lbImgs.length) % lbImgs.length; lbShow(); }
-function closeGallery() { $("lb").hidden = true; document.body.classList.remove("lbnoscroll"); lbPart = null; lbImgs = []; }
+// زرار الرجوع في الموبايل: فتح المعرض بيضيف history state، والرجوع بيقفل المعرض ويرجّع نفس مكان الصفحة
+let lbScrollY = 0, lbHist = false;
+function lbHide() { $("lb").hidden = true; document.body.classList.remove("lbnoscroll"); lbPart = null; lbImgs = []; }
+function closeGallery() {
+  if ($("lb").hidden) return;
+  lbHide();
+  if (lbHist) { lbHist = false; history.back(); }
+}
+function lbPopClose() {
+  if ($("lb").hidden) return;
+  lbHist = false;
+  lbHide();
+  const y = lbScrollY;
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
+window.addEventListener("popstate", lbPopClose);
 async function openGallery(p) {
+  if (!lbHist) { lbScrollY = window.scrollY; lbHist = true; history.pushState({ lb: 1 }, ""); }
   lbPart = p; lbImgs = p.thumb ? [p.thumb] : [];
   $("lbName").textContent = p.name;
   $("lbNew").hidden = !isNewPart(p);
