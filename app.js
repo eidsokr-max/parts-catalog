@@ -906,27 +906,44 @@ async function loadVisits() {
     const today = m[dayId()] || 0; let week = 0, all = 0;
     for (const k in m) { all += m[k]; if (Date.now() - new Date(k + "T12:00:00+02:00").getTime() < 7 * 864e5) week += m[k]; }
     box.textContent = "النهارده: " + today + " | آخر 7 أيام: " + week + " | الإجمالي: " + all + " (كل فتحة للموقع في جلسة جديدة بتتحسب مرة، وزياراتك انت مش بتتحسب)";
-    const d0 = s.docs.find(d => d.id === dayId());
-    const logs = (d0 && Array.isArray(d0.data().log)) ? d0.data().log.slice().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 40) : [];
+    const entries = [];
+    s.docs.forEach(d => { const l = d.data().log; if (Array.isArray(l)) l.forEach(e => { if (e && e.t) entries.push(e); }); });
+    entries.sort((a, b) => b.t - a.t);
+    const logs = entries.slice(0, 60);
     const lg = $("visitLog");
     if (lg) {
-      if (!logs.length) { lg.textContent = "مفيش تفاصيل زيارات مسجّلة النهارده."; }
+      if (!logs.length) { lg.textContent = "مفيش تفاصيل زيارات مسجّلة لسه."; }
       else lg.replaceChildren(...logs.map(e => {
-        const t = new Date(e.t || 0);
+        const t = new Date(e.t);
+        const dstr = t.toLocaleDateString("ar-EG", { day: "numeric", month: "long" });
         const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
         const place = [e.city, e.region].filter(Boolean).join("، ");
         const parts = [
-          el("b", { textContent: hm }),
-          el("span", { textContent: e.dev || "" }),
+          el("b", { textContent: dstr + " — " + hm }),
+          el("span", { textContent: devName(e.ua) || e.dev || "" }),
           el("span", { textContent: place || "مكان غير معروف" }),
           el("span", { textContent: e.isp || "" }),
           el("span", { textContent: e.ip || "", style: "color:#8a7a6a" })
         ];
-        if (e.lat && e.lon) parts.push(el("a", { href: "https://maps.google.com/?q=" + e.lat + "," + e.lon, target: "_blank", rel: "noopener", textContent: "خريطة", style: "color:#8a4b00;font-weight:700" }));
+        if (place) parts.push(el("a", { href: "https://maps.google.com/?q=" + encodeURIComponent(place), target: "_blank", rel: "noopener", textContent: "الخريطة (تقريبي)", style: "color:#8a4b00;font-weight:700" }));
         return el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;padding:7px 2px;border-bottom:1px solid #eee2d2" }, ...parts);
       }));
     }
   } catch (e) { box.textContent = "تعذر تحميل الزيارات"; }
+}
+
+// ---- اسم الجهاز من الـuser agent ----
+function devName(ua) {
+  if (!ua) return "";
+  let m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\s*\))/);
+  if (m && m[1] && !/^[KW]$|^Android$/.test(m[1].trim())) return "أندرويد " + m[1].trim();
+  if (/iPhone/.test(ua)) return "آيفون";
+  if (/iPad/.test(ua)) return "آيباد";
+  if (/Android/.test(ua)) return "أندرويد";
+  if (/Windows/.test(ua)) return "ويندوز";
+  if (/Macintosh/.test(ua)) return "ماك";
+  if (/Linux/.test(ua)) return "لينكس";
+  return "";
 }
 
 // ---- تسجيل تفاصيل الزيارة (IP + المكان + الشبكة) ----
@@ -941,7 +958,7 @@ async function logVisit() {
     if (j && j.success !== false) info = { ip: j.ip || "", city: j.city || "", region: j.region || "", isp: (j.connection && j.connection.isp) || "", lat: j.latitude || null, lon: j.longitude || null };
   } catch (e) {}
   const dev = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "موبايل" : "كمبيوتر";
-  try { await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion({ t: Date.now(), dev, ...info }) }, { merge: true }); }
+  try { await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion({ t: Date.now(), dev, ua: (navigator.userAgent || "").slice(0, 180), ...info }) }, { merge: true }); }
   catch (e) { try { await setDoc(doc(db, "visits", day), { n: increment(1) }, { merge: true }); } catch (e2) {} }
 }
 let visitDone = false;
