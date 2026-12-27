@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, addDoc, getDoc, getDocs, setDoc, deleteDoc, deleteField, updateDoc, runTransaction, increment, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, addDoc, getDoc, getDocs, setDoc, deleteDoc, deleteField, updateDoc, runTransaction, increment, arrayUnion, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -906,14 +906,50 @@ async function loadVisits() {
     const today = m[dayId()] || 0; let week = 0, all = 0;
     for (const k in m) { all += m[k]; if (Date.now() - new Date(k + "T12:00:00+02:00").getTime() < 7 * 864e5) week += m[k]; }
     box.textContent = "النهارده: " + today + " | آخر 7 أيام: " + week + " | الإجمالي: " + all + " (كل فتحة للموقع في جلسة جديدة بتتحسب مرة، وزياراتك انت مش بتتحسب)";
+    const d0 = s.docs.find(d => d.id === dayId());
+    const logs = (d0 && Array.isArray(d0.data().log)) ? d0.data().log.slice().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 40) : [];
+    const lg = $("visitLog");
+    if (lg) {
+      if (!logs.length) { lg.textContent = "مفيش تفاصيل زيارات مسجّلة النهارده."; }
+      else lg.replaceChildren(...logs.map(e => {
+        const t = new Date(e.t || 0);
+        const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+        const place = [e.city, e.region].filter(Boolean).join("، ");
+        const parts = [
+          el("b", { textContent: hm }),
+          el("span", { textContent: e.dev || "" }),
+          el("span", { textContent: place || "مكان غير معروف" }),
+          el("span", { textContent: e.isp || "" }),
+          el("span", { textContent: e.ip || "", style: "color:#8a7a6a" })
+        ];
+        if (e.lat && e.lon) parts.push(el("a", { href: "https://maps.google.com/?q=" + e.lat + "," + e.lon, target: "_blank", rel: "noopener", textContent: "خريطة", style: "color:#8a4b00;font-weight:700" }));
+        return el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;padding:7px 2px;border-bottom:1px solid #eee2d2" }, ...parts);
+      }));
+    }
   } catch (e) { box.textContent = "تعذر تحميل الزيارات"; }
+}
+
+// ---- تسجيل تفاصيل الزيارة (IP + المكان + الشبكة) ----
+async function logVisit() {
+  const day = dayId();
+  let info = {};
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch("https://ipwho.is/", { cache: "no-store", signal: ctl.signal });
+    clearTimeout(tm);
+    const j = await r.json();
+    if (j && j.success !== false) info = { ip: j.ip || "", city: j.city || "", region: j.region || "", isp: (j.connection && j.connection.isp) || "", lat: j.latitude || null, lon: j.longitude || null };
+  } catch (e) {}
+  const dev = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "موبايل" : "كمبيوتر";
+  try { await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion({ t: Date.now(), dev, ...info }) }, { merge: true }); }
+  catch (e) { try { await setDoc(doc(db, "visits", day), { n: increment(1) }, { merge: true }); } catch (e2) {} }
 }
 let visitDone = false;
 onAuthStateChanged(auth, u => {
   if (u) { loadVisits(); }
   if (visitDone) return; visitDone = true; if (u) return;
   try { if (sessionStorage.getItem("vc")) return; sessionStorage.setItem("vc", "1"); } catch (e) {}
-  setDoc(doc(db, "visits", dayId()), { n: increment(1) }, { merge: true }).catch(() => {});
+  logVisit();
 });
 
 // ---- متابعة حالة طلباتي: اللي طلب يقدر يشوف حالة طلبه من نفس الموبايل ----
