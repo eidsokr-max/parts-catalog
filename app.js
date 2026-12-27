@@ -45,6 +45,12 @@ $("deptFilter").onchange = e => { deptF = e.target.value; render(); };
 let cat = "الكل", isOwner = false, reqPart = null, unsubReq = null;
 const flash = t => { const m = $("msg"); m.textContent = t; m.hidden = false; setTimeout(() => m.hidden = true, 6000); };
 const arN = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+// بحث ذكي: توحيد الحروف العربية والأرقام عشان الكتابة المختلفة توصل لنفس القطعة
+const normAr = t => String(t || "").toLowerCase()
+  .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[إأآا]/g, "ا").replace(/ة/g, "ه").replace(/[ىي]/g, "ي")
+  .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ـ/g, "")
+  .replace(/[ً-ٰٟ]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 // ---- عناصر شارة NEW: بتتحقن من هنا بدل تعديل index.html ----
 (function injectNewBadgeUI() {
@@ -96,7 +102,7 @@ function readPartsCache() {
 }
 function writePartsCache(ps) { try { localStorage.setItem(PARTS_CACHE, JSON.stringify({ t: Date.now(), parts: ps })); } catch (e) {} }
 { const c = readPartsCache(); if (c) { window.__ld = true; parts = c; render(); } }
-onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); render(); renderLow(); writePartsCache(parts); },
+onSnapshot(collection(db, "parts"), s => { window.__ld = true; parts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); render(); renderLow(); writePartsCache(parts); openDeepPart(); },
   e => flash("تعذر تحميل القطع: " + e.message));
 
 // ---- الصور: نسخة صغيرة (thumb) للقائمة، وكل صورة كاملة في مستند لوحدها بيتحمّل لما تفتح القطعة ----
@@ -284,8 +290,8 @@ function render() {
   const cats = [...new Set(parts.map(p => p.cat))];
   const chips = $("chips"); chips.replaceChildren(...["الكل", ...cats].map(c => el("button", { type: "button", className: "chip" + (c === cat ? " on" : ""), textContent: c, onclick: () => { cat = c; render(); } })));
   $("cats").replaceChildren(...cats.map(c => el("option", { value: c })));
-  const q = $("q").value.trim().toLowerCase();
-  const shown = parts.filter(p => (cat === "الكل" || p.cat === cat) && (!deptF || p.dept === deptF) && `${p.name} ${p.code || ""} ${p.cat} ${p.model || ""} ${p.loc || ""} ${(p.locs || []).join(" ")} ${p.notes || ""} ${p.dept || ""} ${p.dims || ""} ${p.qtyu ? "تقريبي مش متأكد" : ""}`.toLowerCase().includes(q));
+  const qWords = normAr($("q").value).split(" ").filter(Boolean);
+  const shown = parts.filter(p => (cat === "الكل" || p.cat === cat) && (!deptF || p.dept === deptF) && qWords.every(w => normAr(`${p.name} ${p.code || ""} ${p.cat} ${p.model || ""} ${p.loc || ""} ${(p.locs || []).join(" ")} ${p.notes || ""} ${p.dept || ""} ${p.dims || ""} ${p.qtyu ? "تقريبي مش متأكد" : ""}`).includes(w)));
   $("empty").textContent = window.__ld ? "مفيش نتائج." : "جاري التحميل..."; $("empty").hidden = !!window.__ld && shown.length > 0;
   $("grid").replaceChildren(...shown.map(p => {
     const nImg = Math.max(1, p.nimg || 1); let ci = 0;
@@ -307,7 +313,9 @@ function render() {
       el("div", { className: "name", textContent: p.name }),
       detailsBlock(p),
       el("div", { className: p.qty > 0 ? "" : "out", textContent: p.qty > 0 ? (p.qtyu ? "متاح: حوالي " + p.qty + " (العدد غير مؤكد)" : "متاح: " + p.qty) : "خلصت" }),
-      el("button", { className: "btn wide", type: "button", disabled: p.qty <= 0, textContent: "اطلب", onclick: () => openReq(p) }));
+      el("div", { className: "row" },
+        el("button", { className: "btn", type: "button", disabled: p.qty <= 0, textContent: "اطلب", style: "flex:1", onclick: () => openReq(p) }),
+        el("button", { className: "btn sec", type: "button", textContent: "واتساب", title: "مشاركة القطعة على واتساب", onclick: () => sharePart(p) })));
     if (isOwner) card.append(el("div", { className: "row" },
       el("button", { className: "btn sec", type: "button", textContent: "+1", onclick: () => updateDoc(doc(db, "parts", p.id), { qty: p.qty + 1 }) }),
       el("button", { className: "btn sec", type: "button", textContent: "-1", disabled: p.qty <= 0, onclick: () => updateDoc(doc(db, "parts", p.id), { qty: p.qty - 1 }) }),
@@ -475,6 +483,24 @@ $("splitAll").onclick = async () => {
   b.disabled = false;
 };
 
+// ---- مشاركة قطعة على واتساب بلينك مباشر ----
+const partLink = p => location.origin + location.pathname + "?part=" + encodeURIComponent(p.id);
+function sharePart(p) {
+  const txt = "قطعة من مخزن قنديل: " + p.name + (p.code ? " (" + p.code + ")" : "")
+    + "\nالكمية: " + (p.qty > 0 ? p.qty : "خلصت")
+    + ((p.locs && p.locs.length) ? "\nالمكان: " + p.locs.join("، ") : "")
+    + (p.dims ? "\nالمقاس: " + p.dims : "")
+    + "\n" + partLink(p);
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+}
+// لينك مباشر: ?part=ID يفتح صور القطعة على طول أول ما البيانات توصل
+let deepPart = new URLSearchParams(location.search).get("part");
+function openDeepPart() {
+  if (!deepPart) return;
+  const p = parts.find(x => x.id === deepPart);
+  if (p) { deepPart = null; openGallery(p); }
+}
+
 // ---- request a part ----
 function openReq(p) { reqPart = p; $("rtitle").textContent = "طلب: " + p.name; $("rname").value = localStorage.getItem("rname") || ""; $("rphone").value = localStorage.getItem("rphone") || ""; $("rdept").value = localStorage.getItem("rdept") || ""; $("rerr").textContent = ""; $("reqModal").hidden = false; }
 $("rcancel").onclick = () => $("reqModal").hidden = true;
@@ -485,7 +511,8 @@ $("rsend").onclick = async () => {
   try {
     const cur = parts.find(x => x.id === reqPart.id);
     if (!cur || cur.qty <= 0) throw new Error("القطعة خلصت");
-    await addDoc(collection(db, "requests"), { partId: reqPart.id, partName: cur.name, name, phone, dept: $("rdept").value, qty: 1, status: "pending", createdAt: serverTimestamp(), done: false });
+    const ref = await addDoc(collection(db, "requests"), { partId: reqPart.id, partName: cur.name, name, phone, dept: $("rdept").value, qty: 1, status: "pending", createdAt: serverTimestamp(), done: false });
+    rememberMyReq(ref.id);
     localStorage.setItem("rname", name); localStorage.setItem("rphone", phone); localStorage.setItem("rdept", $("rdept").value);
     $("reqModal").hidden = true; flash("تم ارسال الطلب");
   } catch (e) { $("rerr").textContent = e.message; }
@@ -888,3 +915,29 @@ onAuthStateChanged(auth, u => {
   try { if (sessionStorage.getItem("vc")) return; sessionStorage.setItem("vc", "1"); } catch (e) {}
   setDoc(doc(db, "visits", dayId()), { n: increment(1) }, { merge: true }).catch(() => {});
 });
+
+// ---- متابعة حالة طلباتي: اللي طلب يقدر يشوف حالة طلبه من نفس الموبايل ----
+const myReqIds = () => { try { return JSON.parse(localStorage.getItem("myReqs") || "[]"); } catch (e) { return []; } };
+function rememberMyReq(id) {
+  try { localStorage.setItem("myReqs", JSON.stringify([id, ...myReqIds()].slice(0, 10))); } catch (e) {}
+  watchMyReqs();
+}
+const myReqState = new Map(), myReqUnsub = new Map();
+function renderMyReqs() {
+  const box = $("myReqs"); if (!box) return;
+  const rows = myReqIds().map(id => myReqState.get(id)).filter(Boolean);
+  box.hidden = !rows.length;
+  const label = r => r.done ? "تم التسليم ✓" : r.status === "pending" ? "في انتظار موافقة المخزن" : r.status === "rejected" ? "اترفض — كلم المخزن" : "اتوافق عليه، جاهز للاستلام";
+  $("myReqList").replaceChildren(...rows.map(r => el("div", { className: "req" },
+    el("div", {}, el("div", { className: "name", textContent: r.partName }), el("div", { className: "meta", textContent: label(r) })))));
+}
+function watchMyReqs() {
+  myReqIds().forEach(id => {
+    if (myReqUnsub.has(id)) return;
+    myReqUnsub.set(id, onSnapshot(doc(db, "requests", id), s => {
+      if (s.exists()) myReqState.set(id, s.data()); else myReqState.delete(id);
+      renderMyReqs();
+    }, () => {}));
+  });
+}
+watchMyReqs();

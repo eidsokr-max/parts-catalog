@@ -4,31 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>قطع غيار ومعدات قنديل</title>
+<meta name="description" content="كتالوج مخزن قطع غيار ومعدات قنديل: ابحث عن القطعة بالاسم أو الرقم، شوف صورتها ومقاسها ومكانها والكمية المتاحة، واطلبها مباشرة من الموقع.">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3b2424">
 <meta name="apple-mobile-web-app-title" content="قطع غيار ومعدات قنديل">
-<link rel="stylesheet" href="style.css?v=20261209M">
+<link rel="stylesheet" href="style.css?v=20261227A">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
-<link rel="modulepreload" href="app.js?v=20261216A">
+<link rel="modulepreload" href="app.js?v=20261227A">
 
 </head>
 <body>
 <div class="shell">
 <header><div class="brand"><span class="mark" aria-hidden="true"></span><h1>قطع غيار ومعدات قنديل</h1></div><button id="ownerBtn" class="btn sec" type="button">إدارة المخزن</button></header>
 <main>
+  <section class="intro" aria-label="تعريف بالموقع">
+    <h2>مخزن قطع غيار ومعدات قنديل في مكان واحد</h2>
+    <p>ابحث عن أي قطعة باسمها أو رقمها، وشوف صورتها ومقاسها ومكانها في المخزن والكمية المتاحة، واطلبها مباشرة من هنا — من غير ما تدور في المخزن أو تسأل حد.</p>
+    <ul class="introFeats">
+      <li>🔍 بحث سريع بالاسم أو الرقم أو المقاس</li>
+      <li>📷 صور واضحة لكل قطعة من أكتر من اتجاه</li>
+      <li>📦 الكمية والمكان محدّثين أول بأول</li>
+      <li>📝 طلب القطعة في ثواني من موبايلك</li>
+    </ul>
+  </section>
   <div id="cfgWarn" class="note" hidden>لسه ماتحطتش إعدادات Firebase في firebase-config.js</div>
   <input id="q" class="inp" placeholder="ابحث باسم القطعة أو رقمها">
   <select id="deptFilter" class="inp"></select>
   <div id="chips" class="chips"></div>
   <div id="msg" class="msg" hidden role="status"></div>
+  <section id="myReqs" class="panel" hidden>
+    <h3 style="margin:0">طلباتي</h3>
+    <div id="myReqList"></div>
+  </section>
   <div id="grid" class="grid"></div>
   <p id="empty" class="hint">جاري التحميل...</p>
 
@@ -134,6 +149,6 @@
 <div class="r"><button id="arUse" class="pri" type="button">✔ استخدم اللقطة</button><button id="arRetry" type="button">إعادة</button></div></div>
 <div id="arToast"></div>
 </div>
-<script type="module" src="app.js?v=20261216A"></script>
+<script type="module" src="app.js?v=20261227A"></script>
 </body>
 </html>
