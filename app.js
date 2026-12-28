@@ -399,7 +399,6 @@ $("esave").onclick = async () => {
     };
   });
 })();
-if ($("setClose")) $("setClose").onclick = () => { $("setModal").hidden = true; };
 
 // ---- export (CSV opens in Excel) ----
 let reqs = [];
