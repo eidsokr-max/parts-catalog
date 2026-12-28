@@ -388,7 +388,17 @@ $("esave").onclick = async () => {
  $("esave").disabled = false;
 };
 // ---- نافذة إعدادات المخزن ----
-if ($("openSettings")) $("openSettings").onclick = () => { $("setModal").hidden = false; loadVisits(); };
+// ---- تابات إدارة المخزن ----
+(() => {
+  const tabs = [["tabBtnMain", "tabMain"], ["tabBtnSet", "tabSet"]];
+  if (!$("tabBtnMain")) return;
+  tabs.forEach(([b, panel]) => {
+    $(b).onclick = () => {
+      tabs.forEach(([b2, p2]) => { $(b2).classList.toggle("on", b2 === b); $(p2).hidden = (b2 !== b); });
+      if (panel === "tabSet") loadVisits();
+    };
+  });
+})();
 if ($("setClose")) $("setClose").onclick = () => { $("setModal").hidden = true; };
 
 // ---- export (CSV opens in Excel) ----

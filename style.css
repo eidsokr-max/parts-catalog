@@ -250,3 +250,9 @@ header .btn.sec{color:#fff;border-color:#ffffff66;background:#ffffff14}
 .expwrap.soon .expbar,.expwrap.crit .expbar,.expwrap.over .expbar{animation:expPulse 1.6s ease-in-out infinite}
 @keyframes expPulse{0%,100%{opacity:1}50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.expwrap.soon .expbar,.expwrap.crit .expbar,.expwrap.over .expbar{animation:none}}
+
+/* ===== تابات إدارة المخزن (28 ديسمبر 2026) ===== */
+.tabs{display:flex;gap:6px;margin:12px 0 10px;border-bottom:2px solid #e6dccd}
+.tab{flex:1;border:0;background:#f3ece1;font:inherit;font-weight:800;font-size:14px;color:#8a7a6a;padding:11px 8px;border-radius:10px 10px 0 0;cursor:pointer;transition:background .15s,color .15s}
+.tab.on{background:#3b2424;color:#fff}
+.tab:active{transform:translateY(1px)}

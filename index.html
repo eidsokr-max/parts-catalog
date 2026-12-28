@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3b2424">
 <meta name="apple-mobile-web-app-title" content="قطع غيار ومعدات قنديل">
-<link rel="stylesheet" href="style.css?v=20261228A">
+<link rel="stylesheet" href="style.css?v=20261228B">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
-<link rel="modulepreload" href="app.js?v=20261228A">
+<link rel="modulepreload" href="app.js?v=20261228C">
 
 </head>
 <body>
@@ -27,7 +27,6 @@
 <main>
   <section class="intro" aria-label="تعريف بالموقع">
     <h2>مخزن قطع غيار ومعدات قنديل في مكان واحد</h2>
-    <p>ابحث عن أي قطعة باسمها أو رقمها، وشوف صورتها ومقاسها ومكانها في المخزن والكمية المتاحة، واطلبها مباشرة من هنا — من غير ما تدور في المخزن أو تسأل حد.</p>
   </section>
   <div id="cfgWarn" class="note" hidden>لسه ماتحطتش إعدادات Firebase في firebase-config.js</div>
   <input id="q" class="inp" placeholder="ابحث باسم القطعة أو رقمها">
@@ -50,7 +49,12 @@
   </section>
 
   <section id="owner" class="panel" hidden>
-    <div class="row"><h2>إدارة المخزن</h2><button id="openSettings" class="btn sec" type="button">⚙️ الإعدادات</button><button id="logout" class="btn sec" type="button">خروج</button></div>
+    <div class="row"><h2>إدارة المخزن</h2><button id="logout" class="btn sec" type="button">خروج</button></div>
+    <div class="tabs">
+      <button id="tabBtnMain" class="tab on" type="button">القطع والطلبات</button>
+      <button id="tabBtnSet" class="tab" type="button">الإعدادات</button>
+    </div>
+    <div id="tabMain">
     <h3>إضافة قطعة</h3>
     <p class="hint">اضغط "صوّر لقطة": هتفتح شاشة القياس بالكاميرا. قيس الشيء (اضغط على أوله وآخره)، واضغط "التقاط لقطة بالقياس"، كرر لحد ٤ لقطات من اتجاهات مختلفة، واضغط خروج. بعدها املأ البيانات واحفظ. كل صورة بتتحفظ لوحدها (مش مدموجة)، وأي حد يفتحها يقدر يكبّرها بجودة كاملة.</p>
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
@@ -94,12 +98,9 @@
     <p id="saveErr" class="err"></p>
     <h3>الطلبات</h3>
     <div id="reqs"></div>
-  </section>
-</main>
-</div>
-
-<div id="setModal" class="modal" hidden><div class="mbox">
-  <div class="row"><div class="name">إعدادات المخزن</div><button id="setClose" class="btn sec" type="button">إغلاق</button></div>
+    </div>
+    <div id="tabSet" hidden>
+<button id="setClose" class="btn sec" type="button">إغلاق</button></div>
     <h3>القطع الخالصة</h3>
     <div id="lowList"></div>
     <h3>تصدير</h3>
@@ -110,7 +111,12 @@
     <h3>الزيارات</h3>
     <p id="visitStats" class="hint"></p>
     <div id="visitLog" class="hint"></div>
-</div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+
 <div id="lb" class="lb" hidden role="dialog" aria-modal="true" aria-label="صور القطعة">
   <div class="lbTop"><div id="lbName" class="lbName"></div><div id="lbCount" class="lbCount"></div><button id="lbClose" class="lbBtn" type="button" aria-label="إغلاق">✕</button></div>
   <div id="lbStage" class="lbStage"><img id="lbImg" alt=""></div>
@@ -173,6 +179,6 @@
 <div class="r"><button id="arUse" class="pri" type="button">✔ استخدم اللقطة</button><button id="arRetry" type="button">إعادة</button></div></div>
 <div id="arToast"></div>
 </div>
-<script type="module" src="app.js?v=20261228A"></script>
+<script type="module" src="app.js?v=20261228C"></script>
 </body>
 </html>
