@@ -256,3 +256,10 @@ header .btn.sec{color:#fff;border-color:#ffffff66;background:#ffffff14}
 .tab{flex:1;border:0;background:#f3ece1;font:inherit;font-weight:800;font-size:14px;color:#8a7a6a;padding:11px 8px;border-radius:10px 10px 0 0;cursor:pointer;transition:background .15s,color .15s}
 .tab.on{background:#3b2424;color:#fff}
 .tab:active{transform:translateY(1px)}
+
+/* ===== التابات في سطر رأس إدارة المخزن (28 ديسمبر 2026) ===== */
+.adminhead{align-items:center;flex-wrap:wrap;gap:8px}
+.adminhead h2{margin:0}
+.adminhead .tabs{margin:0;border-bottom:0;flex:1 1 240px;max-width:420px;min-width:200px}
+.adminhead .tab{padding:9px 8px;font-size:13px;border-radius:10px}
+@media(max-width:520px){.adminhead .tabs{max-width:none;order:3;flex-basis:100%}.adminhead .tab{font-size:12.5px;padding:8px 6px}}

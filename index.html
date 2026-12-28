@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3b2424">
 <meta name="apple-mobile-web-app-title" content="قطع غيار ومعدات قنديل">
-<link rel="stylesheet" href="style.css?v=20261228B">
+<link rel="stylesheet" href="style.css?v=20261228C">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com">
@@ -49,11 +49,12 @@
   </section>
 
   <section id="owner" class="panel" hidden>
-    <div class="row"><h2>إدارة المخزن</h2><button id="logout" class="btn sec" type="button">خروج</button></div>
-    <div class="tabs">
-      <button id="tabBtnMain" class="tab on" type="button">القطع والطلبات</button>
-      <button id="tabBtnSet" class="tab" type="button">الإعدادات</button>
-    </div>
+    <div class="row adminhead"><h2>إدارة المخزن</h2>
+      <div class="tabs">
+        <button id="tabBtnMain" class="tab on" type="button">القطع والطلبات</button>
+        <button id="tabBtnSet" class="tab" type="button">الإعدادات</button>
+      </div>
+      <button id="logout" class="btn sec" type="button">خروج</button></div>
     <div id="tabMain">
     <h3>إضافة قطعة</h3>
     <p class="hint">اضغط "صوّر لقطة": هتفتح شاشة القياس بالكاميرا. قيس الشيء (اضغط على أوله وآخره)، واضغط "التقاط لقطة بالقياس"، كرر لحد ٤ لقطات من اتجاهات مختلفة، واضغط خروج. بعدها املأ البيانات واحفظ. كل صورة بتتحفظ لوحدها (مش مدموجة)، وأي حد يفتحها يقدر يكبّرها بجودة كاملة.</p>
