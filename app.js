@@ -969,7 +969,11 @@ const dayId = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Afr
 async function loadVisits() {
   const box = $("visitStats"); if (!box) return;
   try {
-    const s = await getDocs(collection(db, "visits")); const m = {}; s.docs.forEach(d => m[d.id] = d.data().n || 0);
+    const s = await getDocs(collection(db, "visits")); const m = {};
+    s.docs.forEach(d => {
+      const data = d.data() || {}; const l = Array.isArray(data.log) ? data.log : [];
+      m[d.id] = Math.max(0, (data.n || 0) - l.filter(isOursEntry).length);
+    });
     const today = m[dayId()] || 0; let week = 0, all = 0;
     for (const k in m) { all += m[k]; if (Date.now() - new Date(k + "T12:00:00+02:00").getTime() < 7 * 864e5) week += m[k]; }
     box.textContent = "النهارده: " + today + " | آخر 7 أيام: " + week + " | الإجمالي: " + all + " (كل فتحة للموقع في جلسة جديدة بتتحسب مرة، وزياراتك انت وزيارات الاختبار مش بتتحسب)";
@@ -986,7 +990,7 @@ async function loadVisits() {
         const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
         const place = [e.city, e.region].filter(Boolean).join("، ");
         const parts = [];
-        if (e.test) parts.push(el("b", { textContent: e.label || "زيارة اختبار — Instinct", style: "background:#ffe8cc;color:#8a4b00;border:1px solid #f0b878;border-radius:6px;padding:2px 7px;font-size:12px" }));
+        if (isOursEntry(e)) parts.push(el("b", { textContent: INSTINCT_LABEL, style: "background:#ffe8cc;color:#8a4b00;border:1px solid #f0b878;border-radius:6px;padding:2px 7px;font-size:12px" }));
         parts.push(
           el("b", { textContent: dstr + " — " + hm }),
           el("span", { textContent: devName(e.ua) || e.dev || "" }),
@@ -1019,6 +1023,10 @@ function devName(ua) {
 // علامة على متصفح Instinct نفسه: زياراته تتسجل في السجل باسم واضح ومش بتزيد عدّاد الزيارات.
 // العلامة بتتحط مرة واحدة على المتصفح ده بس (بفتح الموقع بـ ?instinct=1)، وبعدها بتفضل محفوظة.
 const INSTINCT_FLAG = "instinctVisit";
+const INSTINCT_UA = "Instinct-Test";
+const INSTINCT_LABEL = "زيارة اختبار — Instinct";
+// زيارات Instinct بتتسجل في السجل بعلامة واضحة، وبس؛ العداد بيخصمها وقت العرض.
+const isOursEntry = e => !!e && (e.test === true || (typeof e.ua === "string" && e.ua.indexOf(INSTINCT_UA) === 0));
 function isInstinctVisit() {
   try {
     if (new URLSearchParams(location.search).get("instinct") === "1") localStorage.setItem(INSTINCT_FLAG, "1");
@@ -1038,13 +1046,9 @@ async function logVisit() {
   } catch (e) {}
   const dev = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "موبايل" : "كمبيوتر";
   const entry = { t: Date.now(), dev, ua: (navigator.userAgent || "").slice(0, 180), ...info };
-  if (mine) { entry.test = true; entry.label = "زيارة اختبار — Instinct"; }
-  try {
-    if (mine) await setDoc(doc(db, "visits", day), { log: arrayUnion(entry) }, { merge: true });
-    else await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion(entry) }, { merge: true });
-  } catch (e) {
-    if (!mine) { try { await setDoc(doc(db, "visits", day), { n: increment(1) }, { merge: true }); } catch (e2) {} }
-  }
+  if (mine) { entry.dev = INSTINCT_LABEL; entry.ua = INSTINCT_UA; }
+  try { await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion(entry) }, { merge: true }); }
+  catch (e) { if (!mine) { try { await setDoc(doc(db, "visits", day), { n: increment(1) }, { merge: true }); } catch (e2) {} } }
 }
 let visitDone = false;
 onAuthStateChanged(auth, u => {
