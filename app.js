@@ -972,7 +972,7 @@ async function loadVisits() {
     const s = await getDocs(collection(db, "visits")); const m = {}; s.docs.forEach(d => m[d.id] = d.data().n || 0);
     const today = m[dayId()] || 0; let week = 0, all = 0;
     for (const k in m) { all += m[k]; if (Date.now() - new Date(k + "T12:00:00+02:00").getTime() < 7 * 864e5) week += m[k]; }
-    box.textContent = "النهارده: " + today + " | آخر 7 أيام: " + week + " | الإجمالي: " + all + " (كل فتحة للموقع في جلسة جديدة بتتحسب مرة، وزياراتك انت مش بتتحسب)";
+    box.textContent = "النهارده: " + today + " | آخر 7 أيام: " + week + " | الإجمالي: " + all + " (كل فتحة للموقع في جلسة جديدة بتتحسب مرة، وزياراتك انت وزيارات الاختبار مش بتتحسب)";
     const entries = [];
     s.docs.forEach(d => { const l = d.data().log; if (Array.isArray(l)) l.forEach(e => { if (e && e.t) entries.push(e); }); });
     entries.sort((a, b) => b.t - a.t);
@@ -985,13 +985,15 @@ async function loadVisits() {
         const dstr = t.toLocaleDateString("ar-EG", { day: "numeric", month: "long" });
         const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
         const place = [e.city, e.region].filter(Boolean).join("، ");
-        const parts = [
+        const parts = [];
+        if (e.test) parts.push(el("b", { textContent: e.label || "زيارة اختبار — Instinct", style: "background:#ffe8cc;color:#8a4b00;border:1px solid #f0b878;border-radius:6px;padding:2px 7px;font-size:12px" }));
+        parts.push(
           el("b", { textContent: dstr + " — " + hm }),
           el("span", { textContent: devName(e.ua) || e.dev || "" }),
           el("span", { textContent: place || "مكان غير معروف" }),
           el("span", { textContent: e.isp || "" }),
           el("span", { textContent: e.ip || "", style: "color:#8a7a6a" })
-        ];
+        );
         if (place) parts.push(el("a", { href: "https://maps.google.com/?q=" + encodeURIComponent(place), target: "_blank", rel: "noopener", textContent: "الخريطة (تقريبي)", style: "color:#8a4b00;font-weight:700" }));
         return el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;padding:7px 2px;border-bottom:1px solid #eee2d2" }, ...parts);
       }));
@@ -1014,8 +1016,18 @@ function devName(ua) {
 }
 
 // ---- تسجيل تفاصيل الزيارة (IP + المكان + الشبكة) ----
+// علامة على متصفح Instinct نفسه: زياراته تتسجل في السجل باسم واضح ومش بتزيد عدّاد الزيارات.
+// العلامة بتتحط مرة واحدة على المتصفح ده بس (بفتح الموقع بـ ?instinct=1)، وبعدها بتفضل محفوظة.
+const INSTINCT_FLAG = "instinctVisit";
+function isInstinctVisit() {
+  try {
+    if (new URLSearchParams(location.search).get("instinct") === "1") localStorage.setItem(INSTINCT_FLAG, "1");
+    return localStorage.getItem(INSTINCT_FLAG) === "1";
+  } catch (e) { return false; }
+}
 async function logVisit() {
   const day = dayId();
+  const mine = isInstinctVisit();
   let info = {};
   try {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4000);
@@ -1025,8 +1037,14 @@ async function logVisit() {
     if (j && j.success !== false) info = { ip: j.ip || "", city: j.city || "", region: j.region || "", isp: (j.connection && j.connection.isp) || "", lat: j.latitude || null, lon: j.longitude || null };
   } catch (e) {}
   const dev = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "موبايل" : "كمبيوتر";
-  try { await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion({ t: Date.now(), dev, ua: (navigator.userAgent || "").slice(0, 180), ...info }) }, { merge: true }); }
-  catch (e) { try { await setDoc(doc(db, "visits", day), { n: increment(1) }, { merge: true }); } catch (e2) {} }
+  const entry = { t: Date.now(), dev, ua: (navigator.userAgent || "").slice(0, 180), ...info };
+  if (mine) { entry.test = true; entry.label = "زيارة اختبار — Instinct"; }
+  try {
+    if (mine) await setDoc(doc(db, "visits", day), { log: arrayUnion(entry) }, { merge: true });
+    else await setDoc(doc(db, "visits", day), { n: increment(1), log: arrayUnion(entry) }, { merge: true });
+  } catch (e) {
+    if (!mine) { try { await setDoc(doc(db, "visits", day), { n: increment(1) }, { merge: true }); } catch (e2) {} }
+  }
 }
 let visitDone = false;
 onAuthStateChanged(auth, u => {
