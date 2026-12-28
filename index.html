@@ -11,19 +11,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3b2424">
 <meta name="apple-mobile-web-app-title" content="قطع غيار ومعدات قنديل">
-<link rel="stylesheet" href="style.css?v=20261228C">
+<link rel="stylesheet" href="style.css?v=20261228E">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
-<link rel="modulepreload" href="app.js?v=20261228D">
+<link rel="modulepreload" href="app.js?v=20261228F">
 
 </head>
 <body>
 <div class="shell">
-<header><div class="brand"><span class="mark" aria-hidden="true"></span><h1>قطع غيار ومعدات قنديل</h1></div><button id="ownerBtn" class="btn sec" type="button">إدارة المخزن</button></header>
+<header><div class="brand"><span class="mark" aria-hidden="true"></span><h1>قطع غيار ومعدات قنديل</h1></div><div class="tabs hdrtabs" id="tabsBar" hidden><button id="tabBtnMain" class="tab on" type="button">القطع والطلبات</button><button id="tabBtnSet" class="tab" type="button">الإعدادات</button></div><button id="ownerBtn" class="btn sec" type="button">إدارة المخزن</button><button id="logout" class="btn sec" type="button" hidden>خروج</button></header>
 <main>
   <section class="intro" aria-label="تعريف بالموقع">
     <h2>مخزن قطع غيار ومعدات قنديل في مكان واحد</h2>
@@ -49,12 +49,7 @@
   </section>
 
   <section id="owner" class="panel" hidden>
-    <div class="row adminhead"><h2>إدارة المخزن</h2>
-      <div class="tabs">
-        <button id="tabBtnMain" class="tab on" type="button">القطع والطلبات</button>
-        <button id="tabBtnSet" class="tab" type="button">الإعدادات</button>
-      </div>
-      <button id="logout" class="btn sec" type="button">خروج</button></div>
+    <div class="row adminhead"><h2>إدارة المخزن</h2></div>
     <div id="tabMain">
     <h3>إضافة قطعة</h3>
     <p class="hint">اضغط "صوّر لقطة": هتفتح شاشة القياس بالكاميرا. قيس الشيء (اضغط على أوله وآخره)، واضغط "التقاط لقطة بالقياس"، كرر لحد ٤ لقطات من اتجاهات مختلفة، واضغط خروج. بعدها املأ البيانات واحفظ. كل صورة بتتحفظ لوحدها (مش مدموجة)، وأي حد يفتحها يقدر يكبّرها بجودة كاملة.</p>
@@ -179,6 +174,6 @@
 <div class="r"><button id="arUse" class="pri" type="button">✔ استخدم اللقطة</button><button id="arRetry" type="button">إعادة</button></div></div>
 <div id="arToast"></div>
 </div>
-<script type="module" src="app.js?v=20261228D"></script>
+<script type="module" src="app.js?v=20261228F"></script>
 </body>
 </html>
