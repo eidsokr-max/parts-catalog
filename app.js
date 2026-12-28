@@ -285,6 +285,23 @@ function measureDetails() {
 let mdt = 0;
 window.addEventListener("resize", () => { clearTimeout(mdt); mdt = setTimeout(measureDetails, 150); });
 
+// ---- صلاحية الاستخدام: شريط رفيع على كارت القطعة ----
+function expInfo(p) {
+  if (!p || !p.exp) return null;
+  const now = Date.now(), end = Number(p.exp), start = Number(p.exp0 || (end - 30 * 864e5));
+  const total = Math.max(1, end - start), left = end - now;
+  const pct = Math.max(0, Math.min(1, left / total));
+  let color = "#2e7d32", cls = "";
+  if (left <= 0) { color = "#c62828"; cls = "over"; }
+  else if (pct < 0.15) { color = "#c62828"; cls = "crit"; }
+  else if (pct < 0.4) { color = "#e08a1e"; cls = "soon"; }
+  const label = left <= 0 ? "انتهت مدة الاستخدام"
+    : left < 864e5 ? ("باقي " + arN(Math.max(1, Math.ceil(left / 36e5))) + " ساعة")
+    : ("باقي " + arN(Math.ceil(left / 864e5)) + " يوم");
+  return { pct, color, label, cls };
+}
+const EXP_DAYS = { d1: 1, d3: 3, w1: 7, w2: 14, m1: 30, m3: 90, m6: 180, y1: 365 };
+
 function render() {
   fillDepts(); fillLocs(); deptF = $("deptFilter").value;
   const cats = [...new Set(parts.map(p => p.cat))];
@@ -305,7 +322,11 @@ function render() {
       style: "position:absolute;top:50%;transform:translateY(-50%);" + side + ":6px;z-index:3;width:32px;height:32px;border:0;border-radius:50%;background:rgba(59,36,36,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer",
       onclick: e => { e.stopPropagation(); step(d); } }); b.setAttribute("aria-label", lab); return b; };
     const isNew = isNewPart(p);
-    const thumbWrap = el("div", { className: "thumbwrap", style: "position:relative" }, img, ...(isNew ? [el("span", { className: "newpill", textContent: "NEW", title: "قطعة جديدة" })] : []), ...(nImg > 1 ? [cnt, nav("‹", 1, "left", "الصورة التالية"), nav("›", -1, "right", "الصورة السابقة")] : []));
+    const ex = expInfo(p);
+    const expBox = ex ? el("div", { className: "expwrap" + (ex.cls ? " " + ex.cls : "") },
+      el("span", { className: "exptxt", textContent: ex.label }),
+      el("div", { className: "expbar" }, el("div", { className: "expfill", style: "width:" + (ex.pct * 100).toFixed(1) + "%;background:" + ex.color }))) : null;
+    const thumbWrap = el("div", { className: "thumbwrap", style: "position:relative" }, img, ...(isNew ? [el("span", { className: "newpill", textContent: "NEW", title: "قطعة جديدة" })] : []), ...(nImg > 1 ? [cnt, nav("‹", 1, "left", "الصورة التالية"), nav("›", -1, "right", "الصورة السابقة")] : []), ...(expBox ? [expBox] : []));
     let swx = null;
     thumbWrap.addEventListener("touchstart", e => { swx = e.touches[0].clientX; }, { passive: true });
     thumbWrap.addEventListener("touchend", e => { if (swx === null) return; const dx = e.changedTouches[0].clientX - swx; swx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); }, { passive: true });
@@ -337,6 +358,11 @@ function openEdit(p) {
  editPart = p; $("eerr").textContent = "";
  $("ename").value = p.name; $("ecode").value = p.code || ""; $("ecat").value = p.cat; $("edept").value = p.dept || ""; $("emodel").value = p.model || ""; $("eloc").value = p.loc || ""; $("edims").value = p.dims || ""; $("enotes").value = p.notes || ""; $("eqty").value = p.qty; $("equ").checked = !!p.qtyu;
  $("enew").checked = isNewPart(p);
+ if ($("eexp")) {
+   $("eexp").value = "keep";
+   const ex = expInfo(p);
+   $("eexpHint").textContent = ex ? ("الصلاحية الحالية: " + ex.label + " — اختر مدة جديدة لو عايز تغيّرها.") : "مفيش صلاحية محددة. اختر مدة لو عايز تحددها.";
+ }
  $("enewHint").textContent = isNewPart(p) ? ("الشارة ظاهرة دلوقتي، وهتتشال لوحدها بعد " + newDaysLeft(p) + " يوم. شيل العلامة عشان تشيلها فورًا.") : "الشارة مش ظاهرة. علّم عليها لو عايز ترجّعها ١٤ يوم من دلوقتي.";
  renderLocBoxes("elocs", p.locs || []);
  $("editModal").hidden = false;
@@ -348,6 +374,9 @@ $("esave").onclick = async () => {
  $("esave").disabled = true;
  try {
  const upd = { name, code: $("ecode").value.trim(), cat: c, dept: $("edept").value, model: $("emodel").value.trim(), loc: $("eloc").value.trim(), dims: $("edims").value.trim(), notes: $("enotes").value.trim(), locs: checkedLocs("elocs"), qty: (n => $("equ").checked && !n ? 1 : n)(Math.max(0, parseInt($("eqty").value) || 0)), qtyu: $("equ").checked };
+ const ev = $("eexp") ? $("eexp").value : "keep";
+ if (ev === "clear") { upd.exp = deleteField(); upd.exp0 = deleteField(); }
+ else if (ev && ev !== "keep" && EXP_DAYS[ev]) { upd.exp0 = Date.now(); upd.exp = Date.now() + EXP_DAYS[ev] * 864e5; }
  const wantNew = $("enew").checked, curNew = isNewPart(editPart);
  if (wantNew !== curNew) {
    if (wantNew) { upd.newOff = false; upd.newUntil = new Date(Date.now() + NEW_MS); }
@@ -358,6 +387,10 @@ $("esave").onclick = async () => {
  } catch (e) { $("eerr").textContent = "تعذر الحفظ: " + e.message; }
  $("esave").disabled = false;
 };
+// ---- نافذة إعدادات المخزن ----
+if ($("openSettings")) $("openSettings").onclick = () => { $("setModal").hidden = false; loadVisits(); };
+if ($("setClose")) $("setClose").onclick = () => { $("setModal").hidden = true; };
+
 // ---- export (CSV opens in Excel) ----
 let reqs = [];
 function download(name, rows) {
@@ -704,7 +737,7 @@ $("save").onclick = async () => {
     for (const b of shots) datas.push(await fitData(b)); // كل صورة لوحدها
     const thumb = await makeThumb(datas[0]);
     for (let i = 0; i < datas.length; i++) { const id = imgDocId(ref.id, i + 1); await setDoc(doc(db, "partimg", id), { img: datas[i] }); written.push(id); }
-    await setDoc(ref, { name: $("fname").value.trim(), code: $("fcode").value.trim(), cat: $("fcat").value.trim(), dept: $("fdept").value, model: $("fmodel").value.trim(), loc: $("floc").value.trim(), dims: $("fdims").value.trim(), notes: $("fnotes").value.trim(), locs: checkedLocs("flocs"), qty: (n => $("fqtyu").checked && !n ? 1 : n)(Math.max(0, parseInt($("fqty").value) || 0)), qtyu: $("fqtyu").checked, thumb, nimg: datas.length, createdAt: serverTimestamp() });
+    await setDoc(ref, { name: $("fname").value.trim(), code: $("fcode").value.trim(), cat: $("fcat").value.trim(), dept: $("fdept").value, model: $("fmodel").value.trim(), loc: $("floc").value.trim(), dims: $("fdims").value.trim(), notes: $("fnotes").value.trim(), locs: checkedLocs("flocs"), qty: (n => $("fqtyu").checked && !n ? 1 : n)(Math.max(0, parseInt($("fqty").value) || 0)), qtyu: $("fqtyu").checked, ...expFields(), thumb, nimg: datas.length, createdAt: serverTimestamp() });
     done();
   } catch (e) {
     for (const id of written) deleteDoc(doc(db, "partimg", id)).catch(() => {});
@@ -712,6 +745,11 @@ $("save").onclick = async () => {
     $("saveErr").textContent = "تعذر الحفظ: " + e.message; checkSave();
   }
 };
+function expFields() {
+  const v = $("fexp") ? $("fexp").value : "";
+  const d = EXP_DAYS[v] || 0;
+  return d ? { exp0: Date.now(), exp: Date.now() + d * 864e5 } : {};
+}
 // ---- حفظ مؤقت للصور والبيانات لحد ما تحفظ القطعة (لو المتصفح اتقفل في الخلفية) ----
 let idbOk = false;
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open("draft", 1); r.onupgradeneeded = () => r.result.createObjectStore("s"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });

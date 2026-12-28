@@ -239,3 +239,14 @@ header .btn.sec{color:#fff;border-color:#ffffff66;background:#ffffff14}
 .btn:active{transform:translateY(1px)}
 .panel{border-radius:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== صلاحية الاستخدام: شريط رفيع على الكارت (28 ديسمبر 2026) ===== */
+.expwrap{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 5px;background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none;z-index:2;border-radius:0 0 10px 10px}
+.exptxt{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:rgba(0,0,0,.5);border-radius:999px;padding:2px 8px;line-height:1.7}
+.expbar{height:5px;border-radius:3px;background:rgba(255,255,255,.4);margin-top:4px;overflow:hidden}
+.expfill{height:100%;border-radius:3px;transition:width .5s ease}
+.expwrap.soon .exptxt{background:#e08a1e}
+.expwrap.crit .exptxt,.expwrap.over .exptxt{background:#c62828}
+.expwrap.soon .expbar,.expwrap.crit .expbar,.expwrap.over .expbar{animation:expPulse 1.6s ease-in-out infinite}
+@keyframes expPulse{0%,100%{opacity:1}50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.expwrap.soon .expbar,.expwrap.crit .expbar,.expwrap.over .expbar{animation:none}}
