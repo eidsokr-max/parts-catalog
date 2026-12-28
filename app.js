@@ -396,6 +396,8 @@ $("esave").onclick = async () => {
     $(b).onclick = () => {
       tabs.forEach(([b2, p2]) => { $(b2).classList.toggle("on", b2 === b); $(p2).hidden = (b2 !== b); });
       if (panel === "tabSet") loadVisits();
+      const sec = $("owner");
+      if (!sec.hidden && sec.getBoundingClientRect().top > innerHeight - 140) sec.scrollIntoView({ behavior: "smooth", block: "start" });
     };
   });
 })();
@@ -645,13 +647,17 @@ async function rejectReq(ref) {
   } catch (e) { flash("تعذر الرفض: " + e.message); }
 }
 
+// ---- ارتفاع الهيد الثابت (سطرين) عشان القفلة على المحتوى تسيب مساحته ----
+const setHdrH = () => { const hd = document.querySelector("header"); if (hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px"); };
+setHdrH(); addEventListener("resize", setHdrH); addEventListener("load", setHdrH);
+
 // ---- owner login ----
 $("ownerBtn").onclick = () => { if (isOwner) $("owner").scrollIntoView(); else { $("login").hidden = false; $("email").focus(); } };
 $("cancelLogin").onclick = () => $("login").hidden = true;
 $("doLogin").onclick = async () => { $("loginErr").textContent = ""; try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); $("pass").value = ""; } catch { $("loginErr").textContent = "الإيميل أو الباسورد غلط"; } };
 $("logout").onclick = () => signOut(auth);
 onAuthStateChanged(auth, u => {
-  isOwner = !!u; $("owner").hidden = !u; $("login").hidden = true; $("ownerBtn").textContent = "إدارة المخزن";
+  isOwner = !!u; $("owner").hidden = !u; $("login").hidden = true; $("ownerBtn").textContent = "إدارة المخزن"; $("tabsBar").hidden = !u; $("logout").hidden = !u; setHdrH();
   if (unsubReq) { unsubReq(); unsubReq = null; }
   setBadge(0); reqSeen = false;
   if (u && location.hash === "#requests") openRequests();
