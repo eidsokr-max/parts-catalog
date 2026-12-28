@@ -396,8 +396,7 @@ $("esave").onclick = async () => {
     $(b).onclick = () => {
       tabs.forEach(([b2, p2]) => { $(b2).classList.toggle("on", b2 === b); $(p2).hidden = (b2 !== b); });
       if (panel === "tabSet") loadVisits();
-      const sec = $("owner");
-      if (!sec.hidden && sec.getBoundingClientRect().top > innerHeight - 140) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.scrollTo({ top: 0, behavior: "auto" });
     };
   });
 })();
@@ -651,13 +650,19 @@ async function rejectReq(ref) {
 const setHdrH = () => { const hd = document.querySelector("header"); if (hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px"); };
 setHdrH(); addEventListener("resize", setHdrH); addEventListener("load", setHdrH);
 
+// ---- وضع الإدارة: الكتالوج يتخفي ولوحة الإدارة تبدأ من أول الصفحة ----
+const setAdminMode = on => {
+  [document.querySelector(".intro"), $("cfgWarn"), $("q"), $("deptFilter"), $("chips"), $("myReqs"), $("grid"), $("empty")]
+    .filter(Boolean).forEach(e => { e.style.display = on ? "none" : ""; });
+};
+
 // ---- owner login ----
 $("ownerBtn").onclick = () => { if (isOwner) $("owner").scrollIntoView(); else { $("login").hidden = false; $("email").focus(); } };
 $("cancelLogin").onclick = () => $("login").hidden = true;
 $("doLogin").onclick = async () => { $("loginErr").textContent = ""; try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); $("pass").value = ""; } catch { $("loginErr").textContent = "الإيميل أو الباسورد غلط"; } };
 $("logout").onclick = () => signOut(auth);
 onAuthStateChanged(auth, u => {
-  isOwner = !!u; $("owner").hidden = !u; $("login").hidden = true; $("ownerBtn").textContent = "إدارة المخزن"; $("tabsBar").hidden = !u; $("logout").hidden = !u; setHdrH();
+  isOwner = !!u; $("owner").hidden = !u; $("login").hidden = true; $("ownerBtn").textContent = "إدارة المخزن"; $("tabsBar").hidden = !u; $("logout").hidden = !u; setAdminMode(!!u); setHdrH(); if (u) window.scrollTo({ top: 0, behavior: "auto" });
   if (unsubReq) { unsubReq(); unsubReq = null; }
   setBadge(0); reqSeen = false;
   if (u && location.hash === "#requests") openRequests();
