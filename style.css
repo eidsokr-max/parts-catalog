@@ -284,3 +284,6 @@ header #logout[hidden]{display:none}
 :root{--hdr:104px}
 html{scroll-padding-top:calc(var(--hdr) + 10px)}
 #owner{scroll-margin-top:calc(var(--hdr) + 10px)}
+
+/* ===== لون أزرار الهيد عند المرور عليها: النص يفضل أبيض واضح (28 ديسمبر 2026) ===== */
+header .btn.sec:hover:not(:disabled),header .btn.sec:focus-visible{background:#ffffff2e;border-color:#ffffff80;color:#fff}
