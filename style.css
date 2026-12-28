@@ -287,3 +287,10 @@ html{scroll-padding-top:calc(var(--hdr) + 10px)}
 
 /* ===== لون أزرار الهيد عند المرور عليها: النص يفضل أبيض واضح (28 ديسمبر 2026) ===== */
 header .btn.sec:hover:not(:disabled),header .btn.sec:focus-visible{background:#ffffff2e;border-color:#ffffff80;color:#fff}
+
+/* ===== تاب تالت «الصفحة الرئيسية»: التابات تفضل في سطر واحد على الموبايل (28 ديسمبر 2026) ===== */
+@media(max-width:760px){
+  .hdrtabs{flex:1 1 auto;min-width:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-ms-overflow-style:none}
+  .hdrtabs::-webkit-scrollbar{display:none;height:0}
+  .hdrtabs .tab{padding:0 7px;font-size:11px;letter-spacing:0}
+}

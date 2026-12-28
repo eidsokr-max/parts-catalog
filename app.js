@@ -388,18 +388,25 @@ $("esave").onclick = async () => {
  $("esave").disabled = false;
 };
 // ---- نافذة إعدادات المخزن ----
-// ---- تابات إدارة المخزن ----
-(() => {
-  const tabs = [["tabBtnMain", "tabMain"], ["tabBtnSet", "tabSet"]];
-  if (!$("tabBtnMain")) return;
-  tabs.forEach(([b, panel]) => {
-    $(b).onclick = () => {
-      tabs.forEach(([b2, p2]) => { $(b2).classList.toggle("on", b2 === b); $(p2).hidden = (b2 !== b); });
-      if (panel === "tabSet") loadVisits();
-      window.scrollTo({ top: 0, behavior: "auto" });
-    };
-  });
-})();
+// ---- تابات إدارة المخزن: «الصفحة الرئيسية» + «القطع والطلبات» + «الإعدادات» ----
+const TABS = ["tabBtnHome", "tabBtnMain", "tabBtnSet"];
+const TAB_KEY = "pc.tab";
+let activeTab = (() => { try { const t = localStorage.getItem(TAB_KEY); return TABS.includes(t) ? t : "tabBtnMain"; } catch { return "tabBtnMain"; } })();
+// home = الكتالوج زي ما الزوار شايفينه، main/set = لوحة الإدارة لوحدها
+function showTab(which, keepScroll) {
+  if (!TABS.includes(which)) which = "tabBtnMain";
+  activeTab = which;
+  try { localStorage.setItem(TAB_KEY, which); } catch {}
+  TABS.forEach(id => { const b = $(id); if (b) b.classList.toggle("on", id === which); });
+  $("tabMain").hidden = which !== "tabBtnMain";
+  $("tabSet").hidden = which !== "tabBtnSet";
+  const home = which === "tabBtnHome";
+  $("owner").hidden = !isOwner || home;
+  setAdminMode(isOwner && !home);
+  if (which === "tabBtnSet") loadVisits();
+  if (!keepScroll) window.scrollTo({ top: 0, behavior: "auto" });
+}
+TABS.forEach(id => { const b = $(id); if (b) b.onclick = () => showTab(id); });
 
 // ---- export (CSV opens in Excel) ----
 let reqs = [];
@@ -584,7 +591,7 @@ function openRequests() {
     return;
   }
   $("login").hidden = true;
-  $("owner").hidden = false;
+  showTab("tabBtnMain", true);
   highlightPendingRequests();
   clearNotifs();
 }
@@ -657,12 +664,14 @@ const setAdminMode = on => {
 };
 
 // ---- owner login ----
-$("ownerBtn").onclick = () => { if (isOwner) $("owner").scrollIntoView(); else { $("login").hidden = false; $("email").focus(); } };
+$("ownerBtn").onclick = () => { if (isOwner) showTab("tabBtnMain"); else { $("login").hidden = false; $("email").focus(); } };
 $("cancelLogin").onclick = () => $("login").hidden = true;
 $("doLogin").onclick = async () => { $("loginErr").textContent = ""; try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); $("pass").value = ""; } catch { $("loginErr").textContent = "الإيميل أو الباسورد غلط"; } };
 $("logout").onclick = () => signOut(auth);
 onAuthStateChanged(auth, u => {
-  isOwner = !!u; $("owner").hidden = !u; $("login").hidden = true; $("ownerBtn").textContent = "إدارة المخزن"; $("tabsBar").hidden = !u; $("logout").hidden = !u; setAdminMode(!!u); setHdrH(); if (u) window.scrollTo({ top: 0, behavior: "auto" });
+  isOwner = !!u; $("login").hidden = true; $("ownerBtn").textContent = "إدارة المخزن"; $("tabsBar").hidden = !u; $("logout").hidden = !u;
+  if (u) showTab(activeTab, true); else { $("owner").hidden = true; setAdminMode(false); }
+  setHdrH(); if (u) window.scrollTo({ top: 0, behavior: "auto" });
   if (unsubReq) { unsubReq(); unsubReq = null; }
   setBadge(0); reqSeen = false;
   if (u && location.hash === "#requests") openRequests();
